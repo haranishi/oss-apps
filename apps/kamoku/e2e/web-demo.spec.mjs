@@ -175,7 +175,7 @@ test('AC-14.6 お試し版の帯は本文が見え、幅を変えても本体を
   await expect(note).toContainText('「今日」は帳簿に合わせた2026年9月30日');
   await expect(page.getByRole('link', { name: 'ソース（GitHub）' })).toHaveAttribute(
     'href',
-    'https://github.com/haranishi/kamoku',
+    'https://github.com/haranishi/oss-apps/tree/main/apps/kamoku',
   );
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

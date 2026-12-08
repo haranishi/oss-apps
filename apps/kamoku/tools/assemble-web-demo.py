@@ -29,7 +29,7 @@ LICENSE_NAMES = (
     "LICENCE.txt",
 )
 # 案内の帯の「ソース（GitHub）」の行き先。画面のソースには外のURLを書かない決まりなので、ここで渡す。
-SOURCE_URL = "https://github.com/haranishi/kamoku"
+SOURCE_URL = "https://github.com/haranishi/oss-apps/tree/main/apps/kamoku"
 WASM_ROOTS = ("kamoku-web", "kamoku-ui")
 # 画面の WASM の出力（ui/rust/pkg）のうち、配るもの。ほかがあれば、配り漏れになるので止める。
 UI_PKG_FILES = {"kamoku_ui.js", "kamoku_ui_bg.wasm"}
@@ -295,6 +295,8 @@ def guarded_output(raw: str) -> Path:
     if out == ROOT or out in ROOT.parents:
         fail("出力先がリポジトリそのもの、またはその親です")
     protected = [ROOT / name for name in ("ui", "web", "crates", "docs", "e2e", "tools", ".git")]
+    # kamoku をリポジトリの最上位より下に置いたときの、上の階層の .git も守る。
+    protected += [parent / ".git" for parent in ROOT.parents]
     if any(out == path or out in path.parents for path in protected):
         fail("出力先がソースの中です")
     if (out / "Cargo.toml").exists() or (out / ".git").exists():
@@ -379,9 +381,12 @@ def copy_web(out: Path, pkg: Path) -> None:
 
 
 def modified() -> bool:
-    """作業フォルダにコミットしていない変更があるか。"""
+    """kamoku のフォルダ以下に、コミットしていない変更があるか。
+
+    リポジトリに他のアプリが同居していても、その変更では「変更あり」にしない。
+    """
     proc = subprocess.run(
-        ["git", "status", "--porcelain"],
+        ["git", "status", "--porcelain", "--", "."],
         cwd=ROOT,
         check=False,
         capture_output=True,

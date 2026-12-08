@@ -8,6 +8,7 @@ import io
 from contextlib import redirect_stderr
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -95,6 +96,49 @@ class BuildInfoTest(unittest.TestCase):
     def test_modified_flag_only_when_dirty(self):
         self.assertEqual(ASSEMBLE.build_info("abc", False), {"commit": "abc"})
         self.assertEqual(ASSEMBLE.build_info("abc", True), {"commit": "abc", "modified": True})
+
+
+@unittest.skipUnless(shutil.which("git"), "git が無い")
+class ModifiedTest(unittest.TestCase):
+    """kamoku を他のアプリと同じリポジトリに置いても、変更の有無は kamoku のフォルダだけで決まる。"""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="kamoku-modified-")
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        self.app = self.repo / "apps" / "kamoku"
+        self.other = self.repo / "apps" / "other"
+        for folder in (self.app, self.other):
+            folder.mkdir(parents=True)
+            (folder / "README.md").write_text("x\n")
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                 "commit", "-q", "--no-gpg-sign", "-m", "fixture")
+        root = ASSEMBLE.ROOT
+        ASSEMBLE.ROOT = self.app
+        self.addCleanup(setattr, ASSEMBLE, "ROOT", root)
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.repo, check=True, capture_output=True)
+
+    def test_changes_in_another_app_do_not_count(self):
+        self.assertFalse(ASSEMBLE.modified())
+        (self.other / "README.md").write_text("changed\n")
+        (self.repo / "new.txt").write_text("new\n")
+        self.assertFalse(ASSEMBLE.modified())
+        (self.app / "README.md").write_text("changed\n")
+        self.assertTrue(ASSEMBLE.modified())
+
+    def test_untracked_files_in_kamoku_count(self):
+        (self.app / "new.txt").write_text("new\n")
+        self.assertTrue(ASSEMBLE.modified())
+
+
+class GuardedOutputTest(unittest.TestCase):
+    def test_git_folders_above_kamoku_are_not_replaced(self):
+        for parent in ROOT.parents:
+            self.assertIsNotNone(stops(ASSEMBLE.guarded_output, str(parent / ".git")))
 
 
 @unittest.skipUnless(shutil.which("cargo"), "cargo が無い")
