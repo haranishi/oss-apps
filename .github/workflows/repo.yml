@@ -25,6 +25,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+      # gitleaks-action は使わない。あちらは「最初のコミットの親」から、最初の親だけをたどって見る。
+      # 履歴ごと取り込む PR は最初のコミットに親が無いので止まり、マージで入った側のコミットは見ない。
+      # 道具の本体を直接呼び、HEAD からたどれる履歴の全部を毎回見る（380コミットで3秒ほど）。
+      # 版を上げるときは、配布元の checksums.txt の値と一緒に直す（Dependabot は、ここを直さない）。
+      - name: gitleaks を入れる（版とハッシュを固定）
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+      # 見つけた値は、ログに出さない（--redact）。本物でない値は .gitleaksignore に書く。
+      - name: HEAD からたどれる履歴の全部を走査する
+        run: |
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --redact --no-banner --verbose --log-opts=HEAD .
