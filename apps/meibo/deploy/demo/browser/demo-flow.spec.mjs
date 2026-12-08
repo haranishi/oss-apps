@@ -8,6 +8,11 @@ const tokyo = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+// 取引先の一覧の表は、月と日を2桁にそろえて出す（ホームの再架電は、上の書式でそろえない）。
+const tokyoTable = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hour12: false,
+});
 const tokyoWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" });
 const DAY_MS = 86_400_000;
 const JST_OFFSET_MS = 9 * 3_600_000;
@@ -326,7 +331,7 @@ test.describe.serial("公開デモ（実バイナリ・HTTPS前段）", () => {
     const column = heads.findIndex((text) => text.includes("次回対応"));
     expect(column).toBeGreaterThanOrEqual(0);
     const row = page.locator("#table-container table tbody tr").filter({ hasText: company }).first();
-    const expected = tokyo.format(new Date(nextWeekdayMorning(Date.now())));
+    const expected = tokyoTable.format(new Date(nextWeekdayMorning(Date.now())));
     await expect(row.locator(":scope > th, :scope > td").nth(column)).toHaveText(expected);
   });
 
