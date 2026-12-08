@@ -1,0 +1,247 @@
+{
+  "feature_name": "cloudflare-hosting",
+  "created_at": "2026-10-26T12:20:00Z",
+  "updated_at": "2026-11-20T07:19:00Z",
+  "language": "ja",
+  "phase": "implementing",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "ready_for_implementation": true,
+  "execution_authorization": {
+    "basis": "2026-10-26 user approved Cloudflare business account, Turso Cloud and existing invitation authentication",
+    "public_beta": true,
+    "domain": "workers.dev_until_custom_domain_decided",
+    "new_paid_subscription": false,
+    "upstream": "remote-storage"
+  },
+  "review": {
+    "requirements_gate": "PASS_inline_after_authorized_response_clarification",
+    "design_gate": "PASS_inline_and_independent_sanity_after_queue_memory_rule",
+    "task_graph": "PASS_independent_second_pass",
+    "final_sanity": "PASS_independent_final_on_disk_after_static_foundation_dependency_correction",
+    "requirements_covered": 22,
+    "actionable_tasks": 6,
+    "upstream": "remote-storage tasks-generated approved",
+    "japanese_lint": {
+      "design": 0,
+      "research": 0,
+      "requirements": {
+        "retained": 2,
+        "reason": "required EARS sentence format; statistical rhythm findings only"
+      },
+      "tasks": {
+        "retained": 1,
+        "reason": "parallel acceptance checklist; statistical rhythm finding only"
+      }
+    },
+    "tls_runtime_prerequisite_delta": "PASS_inline: parent-confirmed libsql-hrana/reqwest native TLS requires build pkg-config/libssl-dev and runtime libssl3/ca-certificates; no public API, task graph, or DO contract change",
+    "parallel_static_foundation_delta": "PASS_independent: static1.1 and independent1.2/1.3 may precede remote-storage; real Worker composition and AMD64 build/inspect/boot moved to2.1 with explicit upstream prerequisite",
+    "runtime_config_contract_delta": "PASS_inline_existing_CONFIG_v1_env_references_explicit_shape_before_independent_coordinator_and_hosted_implementation",
+    "primary_profile_delta": "APPROVED_independent_provider_API_role_hostname_and_CLI_instance_URL_match_single_primary_no_replicas_including_restore_targets_failclosed_unknowns_and_explicit_fresh_connection_committed_read_verification",
+    "parallel_preflight_delta": "APPROVED_independent: executable validator and fixture-only dry-run precede upstream completion; actual entry/image/provider collection/deploy task2.2 requires remote-storage/public-entry and must call same validator with fresh matching reports; old QA renumbered2.3"
+  },
+  "completed_tasks": [
+    "1.1",
+    "1.2",
+    "1.3",
+    "2.1"
+  ],
+  "verification": {
+    "1.1": {
+      "node": "24.22.1",
+      "wrangler": "4.151.1",
+      "worker_types": "5.20261026.1",
+      "typescript": "7.0.2",
+      "config_tests": 2,
+      "type_contract_and_shell": "passed",
+      "npm_audit": "zero vulnerabilities",
+      "security_override": "miniflare@5.20261012.1-beta -> undici 7.30.1",
+      "independent_review": "APPROVED_after_scoped_dependency_fix",
+      "actual_worker_entry_image_build_and_boot": "pending_task_2.2"
+    },
+    "1.2": {
+      "boundary_tests": 27,
+      "root_fresh_test_exit_code": 0,
+      "npm_check_tests": 29,
+      "type_contract_and_shell": "passed",
+      "independent_review": "APPROVED",
+      "edge_entry_and_container_integration": "pending_task_2.2",
+      "evidence": ".agent-harness/runs/2026-10-26-cloudflare-turso/cloud-1.2/"
+    },
+    "1.3": {
+      "coordinator_tests": 30,
+      "root_fresh_test_exit_code": 0,
+      "npm_check_tests": 59,
+      "type_contract_and_shell": "passed",
+      "independent_review": "APPROVED",
+      "actual_worker_container_integration": "pending_task_2.2",
+      "evidence": ".agent-harness/runs/2026-10-26-cloudflare-turso/cloud-1.3/"
+    },
+    "2.1": {
+      "source_commit": "aec5777",
+      "isolated_source_commit": "541864b",
+      "files": 5,
+      "review": "APPROVED_parent_inline_host_thread_limit_manual_fallback",
+      "npm_check": {
+        "exit_code": 0,
+        "passed": 114,
+        "failed": 0,
+        "skipped": 0
+      },
+      "main_merged_revalidation": "same5SHA/npm114/type/shell0;links81/docscheck0",
+      "red": "actualproductionOFF positiveCLI/libraryfail;2sourcearchives/SHA;ONGREEN/flagremoved;additionalhostnameRED0pass1fail→literalhostguard→114pass",
+      "japanese_lint": 0,
+      "scoped_secrets": 0,
+      "live_provider_calls": 0,
+      "deployment_actions": 0,
+      "scope": "strictread-onlyvalidator/privateinputCLI;reportprovenance/livecollection/realartifact/publicationowned2.2",
+      "evidence_run": "2026-10-27-cloud-preflight"
+    },
+    "2.2_checkpoint": {
+      "status": "incomplete_not_accepted",
+      "source_commit": "aa2104300bcbadcbb4fc78f98b0795a470b5529c",
+      "source_revision": "3d59fe41b67a40c36d386eb4bb0bcacc9e62d157ed49f1d3303fec2094188f7e",
+      "worker_unit_tests": 175,
+      "worker_typecheck_bundle_shell": "passed",
+      "current_toolchain": {
+        "wrangler": "4.153.0",
+        "miniflare": "5.20261023.0-beta",
+        "compatibility_date": "2026-10-23",
+        "npm_audit": "zero vulnerabilities"
+      },
+      "amd64_image": "actual final build/inspect/boot verified; linux/amd64 UID10001 and CONFIG600:10001; TLS dependencies present",
+      "oci_collection": {
+        "status": "passed_actual_rehash_and_boot",
+        "docker_image_id": "sha256:4062ed78cd8521ad639c3fb2b7a4ea16e4df908be217e74197e23bfb2c61921b",
+        "config_digest": "sha256:1fe5df4b999fb8c51105e50a8704830f0032fbf20d8bf73218b7608b940f5309",
+        "oci_manifest_digest": "sha256:8a33c541865c9c238219e8370b3e929a07c01342d98e912bca225951312ecabb"
+      },
+      "provider_collection": "six verified single-primary API/CLI/token reads passed; empty DB-API cap requires actual finite PRAGMA bound intersected with organization quota",
+      "quality": {
+        "default_passed": 331,
+        "cloud_passed": 479,
+        "failed": 0,
+        "existing_ignored_each": 3,
+        "msrv_1_88": "default and integration all-target checks passed",
+        "reuse": "passed"
+      },
+      "hosted_assets": "actual focused RED -> GREEN; CSS/JS bundled in original order; unchanged auth/gate/CSP/queue deadline",
+      "native_browser": "new hosted bundle: native Chromium13steps, complete typed restore/all6role logins passed; external/page/database errors0; Rust binary unchanged by later Worker metadata fix",
+      "local_worker_container_turso": "source secret references/config verified; direct Docker gate-status passed; SDK readiness returned503/unavailable after30s, internal health503/outcome_unknown; same managed container OpenSSL TLS/certificate verification passed. Browser stopped at health; not accepted",
+      "public_deployment": "not_attempted; Workers Paid prerequisite unmet",
+      "review": "parent manual source/contract review and frozen-source proof; SDK browser acceptance remains incomplete",
+      "evidence_run": "2026-10-27-cloud-runtime-r2; retains earlier cloud-live failures",
+      "next": "classify actual SDK pre-HTTP/TLS and readiness failures, complete remaining lifecycle; no paid subscription authorized; then fresh preflight/publish/public QA",
+      "post_metadata": "7 added actual RED cases then full175 GREEN; Worker/DO reject the same Origin/local/content-type metadata as Rust before container allocation; existing login8KiB cap; no body read or SQL forwarding on these rejections",
+      "local_worker_container_sqld": "same production binary and Worker bundle with fixture-only CA: 18 parallel API requests passed; browser core8/3widths passed with unexpected400/assets/external/page errors0; another run passed core8 plus process-restart session/data retention. Other runs still produced ~33s outcome_unknown correlated with one pre-HTTP TLS ECONNRESET; cause unconfirmed",
+      "live_preflight": "fresh actual provider/artifact check refused contract: workersPaid=false, containersAllowed=false; no deployment or subscription change",
+      "local_lifecycle": "process restart passed, with SDK recreating the container; 70s no-request observation did not show idle stop, whose documented timer begins after DO inactivity; longer observation attempt stopped at API timeout. Idle/recreate/fault-recovery/restore remain unaccepted",
+      "cleanup": "owned SDK/fixture processes and containers stopped; direct gate-status confirmed real source and current synthetic source free; no gate recovery needed during final cleanup"
+    }
+  },
+  "cloudflare_access_followup": {
+    "spec": "../cloudflare-access/spec.json",
+    "status": "optional authentication implemented; owner-only provider app configured; backend and real SSO not deployed/verified",
+    "artifact": "prior artifact 7 predates authentication changes and cannot be used for this source revision",
+    "publication_tasks": "2.2 and 2.3 remain open; Workers Paid remains held"
+  },
+  "continuation_20261111": {
+    "status": "not_deployed",
+    "workers_paid_required_verified": true,
+    "new_paid_subscription_authorized": false,
+    "turso_cli_login_required": true,
+    "existing_database_tokens_expired": true,
+    "connection_root_cause_resolved": false,
+    "old_artifact_not_current_source": true,
+    "blocked_tasks": [
+      "2.2",
+      "2.3"
+    ],
+    "local_data_sync": "verified_separately_public-data-importers4.2",
+    "transport_classification": "verified_separately_remote-storage5.1"
+  },
+  "continuation_20261120": {
+    "status": "not_deployed",
+    "workers_paid_required_verified": true,
+    "new_paid_subscription_authorized": false,
+    "target_worker_exists": false,
+    "turso_management_login_verified": true,
+    "database_primary_matches": 6,
+    "expired_saved_database_tokens": 6,
+    "artifacts": {
+      "source_revision": "5ec0bddf52922f79cb8138fd1dd2dacd20bc5233165aafab50736ac95922ba47",
+      "oci_manifest_digest": "sha256:e725a96141f32a278150f717bf42c862078e6a0031c4f05642b2b79e11c58e35",
+      "worker_bundle_sha256": "28296a7b0789562f54c8722c8a49ca1a60167aa847d7d9f43bcebbd7fd073452",
+      "target": "linux/amd64",
+      "synthetic_docker_boot_verified": ["password", "cloudflare-access"]
+    },
+    "local_sdk_https": {
+      "database": "synthetic_sqld",
+      "organizations": 2,
+      "roles_per_organization": 3,
+      "verified_lifecycle": ["restart", "recreate", "restore", "idle", "explicit_gate_recovery"],
+      "idle_observation_ms": 179610,
+      "normal_requests": 334,
+      "normal_5xx": 0,
+      "fault_test_requests": 29,
+      "expected_gate_denials": 2,
+      "all_fixture_upstream_requests": 15907,
+      "all_fixture_upstream_errors": 0,
+      "all_fixture_tls_error_events": 1,
+      "prior_real_turso_tls_root_cause_resolved": false
+    },
+    "quality": {
+      "rust_default_passed": 334,
+      "rust_cloud_passed": 503,
+      "worker_passed": 180,
+      "msrv_1_89_all_targets": ["default", "integration"],
+      "local_browser_viewport_widths": [390, 768, 1440]
+    },
+    "open_tasks": ["2.2", "2.3"],
+    "verification_record": "../../../docs/hosting-cloudflare-verification.md"
+  },
+  "team_sales_20261120": {
+    "product_commit": "a39e47f8fb77785ab3ef2bc8c0ef74fc3f5e85f8",
+    "source_revision": "1731cb5469d701d46333d5e128a007cd312aba58b6ad2673c38b3e8ba44bc193",
+    "oci_manifest_digest": "sha256:3f9ee35e1784db549f42d70b9f9e74811de91c58c8c7f3a1fe0656ce2c064a43",
+    "worker_bundle_sha256": "28296a7b0789562f54c8722c8a49ca1a60167aa847d7d9f43bcebbd7fd073452",
+    "synthetic_amd64_boot": ["password", "cloudflare-access"],
+    "restored_v1_then_rebacked_up_v2": {"users": 3, "memberships": 6, "companies_by_tenant": [3, 3]},
+    "final_synthetic_sdk": {
+      "normal_requests": 488,
+      "normal_http_5xx": 0,
+      "worker_dispatch_errors": 0,
+      "confirmed_lifecycle": ["restart", "recreate", "restore", "idle"],
+      "idle_observation_ms": 180109,
+      "test_https_listener_tls_error_events": 66,
+      "test_https_listener_client_error_events": 66,
+      "test_https_listener_interpretation": "Node forwarded the same 66 TLS error notifications as clientError; individual TLS causes were not recorded.",
+      "interrupted_backup_recovery": {"requests": 29, "expected_login_503": 2, "outcome_unknown": 0, "same_session_and_data_after_explicit_recovery": true},
+      "known_production_values_absent_in_source_worker_and_oci": true
+    },
+    "preceding_sdk_run": {"requests": 363, "outcome_unknown_503": 3, "last_confirmed": "container_recreation"},
+    "provider": {
+      "renewed_database_scoped_tokens": 6,
+      "verified_primary_connections": 6,
+      "verified_storage_limits": true,
+      "workers_paid_required": true,
+      "new_subscription_authorized": false,
+      "target_worker_exists": false,
+      "live_invitation_policy_pending_owner_login": true
+    },
+    "public_beta": "not_deployed",
+    "open_publication_tasks": ["2.2", "2.3"]
+  }
+}
