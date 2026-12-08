@@ -1,6 +1,6 @@
 //! 軽さを測る道具（起動から表示までの時間、使用メモリ、`report.json` の集計、基準との比の判定）。
 //!
-//! 使い方（リポジトリの直下で実行する。測り方と判定の決まりは `docs/measurements-lightness.md`）:
+//! 使い方（`apps/model-reviewer` で実行する。測り方と判定の決まりは `docs/measurements-lightness.md`）:
 //!
 //! ```text
 //! measure launch  --bin <実行ファイル> --kind open|empty|new [--model <ファイル>] --name <名前>

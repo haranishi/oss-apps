@@ -2,7 +2,7 @@
 
 [検証の手順](verify.md) のうち、画像を使う自動操作（`tex-1`〜`tex-3`）の分です。
 
-作業場所の直下で次の3つを生成します。`textured` の数は画像の枚数・正方形の辺の画素数・部品数です。`pattern` は向きと繰り返しを見分けるための 128 × 128 画素の4色の PNG を作ります。
+`apps/model-reviewer` で次の3つを生成します。`textured` の数は画像の枚数・正方形の辺の画素数・部品数です。`pattern` は向きと繰り返しを見分けるための 128 × 128 画素の4色の PNG を作ります。
 
 ```sh
 cargo run --release --locked -p model-reviewer-testdata -- textured 4 256 4 target/tex/scene.glb

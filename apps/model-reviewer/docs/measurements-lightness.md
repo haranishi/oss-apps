@@ -4,7 +4,7 @@
 
 ## 道具
 
-`crates/app/examples/measure.rs`（Rust。外部のクレートは足していません）と、測る項目の一覧 `crates/app/examples/measure-plan.json` を使います。リポジトリの直下で実行します。
+`crates/app/examples/measure.rs`（Rust。外部のクレートは足していません）と、測る項目の一覧 `crates/app/examples/measure-plan.json` を使います。`apps/model-reviewer` で実行します。
 
 ```sh
 cargo build --release --locked
@@ -15,7 +15,7 @@ cargo run --release --locked -p model-reviewer --example measure -- compare \
   target/measure/v010.json target/measure/new.json
 ```
 
-基準は、タグ `v0.1.0` を別のフォルダへ取り出してビルドした実行ファイルを `--bin` に渡して、同じ一覧で測ります（`git worktree add target/baseline-v0.1.0 v0.1.0`）。手順は、0.1.0 にもある種類（`open_model`・`wait_idle`・`save_review`・`dump_state`・`key`・`click_widget`・`drag_view`）だけで書いてあります。素材は [検証の手引き](verify.md) の「重いモデルの素材」と「テクスチャの試験素材」で生成し、画像つきのモデルは `textured 24 2048 200 target/tex/textured-24x2048.glb` で作ります。
+基準は、タグ `model-reviewer-v0.1.0` を別のフォルダへ取り出してビルドした実行ファイルを `--bin` に渡して、同じ一覧で測ります（`git worktree add target/baseline-v0.1.0 model-reviewer-v0.1.0` の後、`target/baseline-v0.1.0/apps/model-reviewer` でビルドします）。手順は、0.1.0 にもある種類（`open_model`・`wait_idle`・`save_review`・`dump_state`・`key`・`click_widget`・`drag_view`）だけで書いてあります。素材は [検証の手引き](verify.md) の「重いモデルの素材」と「テクスチャの試験素材」で生成し、画像つきのモデルは `textured 24 2048 200 target/tex/textured-24x2048.glb` で作ります。
 
 - **起動から表示まで**（`launch_s.*`）: アプリを `--script` で起動した時刻から、手順が合図のファイルを書き終えるまで。合図は、ファイルを開くときは `save_review`（どの版も同じ中身を書く）、ファイル無し・新規の文書は `dump_state` です。画面は透明のままです。0.5 ミリ秒ごとに、ファイルが最後の閉じ括弧まで書かれたかを見ます。開く場合も `dump_state` を合図にしていた 2026-12-01 の値は、版によって書き出しの仕事が違います（段階A は部品の形の検査を含む）。
 - **使用メモリ**（`footprint_mib.*`）: 合図の3秒後に、macOS の `footprint` が出す `phys_footprint`。GPU に置いた画像の分を含みます。待っている間、手順は「無い部品を待つ」形でアプリを保ち、道具は読んだ後に自分が起動したプロセスだけを終わらせます。Windows と Linux では測れません（未測定）。

@@ -6,7 +6,7 @@ For a ready-to-run binary, follow the [download guide](download.md). 以下は�
 
 Install Rust with rustup. The repository pins Rust 1.99.0, rustfmt and clippy in `rust-toolchain.toml`. The minimum supported Rust version is 1.95. A GPU and display are required to open the window. The Linux build needs pkg-config and the development packages for Fontconfig, Wayland and libxkbcommon. Install a Japanese font for the interface.
 
-リポジトリの直下で実行します。2行目は台車の見本を開きます。
+`apps/model-reviewer` で実行します。2行目は台車の見本を開きます。
 
 ```sh
 cargo run --release --locked -p model-reviewer
