@@ -1,6 +1,6 @@
 version = 1
 SPDX-PackageName = "kintai"
-SPDX-PackageDownloadLocation = "https://github.com/haranishi/kintai"
+SPDX-PackageDownloadLocation = "https://github.com/haranishi/oss-apps/tree/main/apps/kintai"
 
 # 既定: コード（Rustのcrate、CIの設定、スクリプト）。MIT OR Apache-2.0 の選択式。
 [[annotations]]
@@ -42,9 +42,6 @@ path = [
     "rust-toolchain.toml",
     "deny.toml",
     "REUSE.toml",
-    ".github/ISSUE_TEMPLATE/**",
-    ".github/pull_request_template.md",
-    ".github/dependabot.yml",
 ]
 SPDX-FileCopyrightText = "2026 Ikki Nishihara and the kintai contributors"
 SPDX-License-Identifier = "CC0-1.0"

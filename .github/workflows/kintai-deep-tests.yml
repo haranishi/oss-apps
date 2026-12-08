@@ -1,4 +1,4 @@
-name: deep-tests
+name: kintai-deep-tests
 on:
   schedule:
     - cron: '0 18 * * 0'
@@ -6,8 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: deep-tests-${{ github.ref }}
+  group: kintai-deep-tests-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    working-directory: apps/kintai
 jobs:
   mutations:
     name: Mutation suite (${{ matrix.suite }})
