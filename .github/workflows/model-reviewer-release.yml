@@ -1,35 +1,36 @@
-name: Distribution
+name: model-reviewer-distribution
 
 "on":
   push:
-    tags: ['v*']
+    tags: ['model-reviewer-v*']
   pull_request:
     paths:
-      - '.github/workflows/release.yml'
-      - 'scripts/release/**'
-      - 'about.toml'
-      - 'deny.toml'
-      - 'Cargo.*'
-      - 'rust-toolchain.toml'
-      - 'crates/**'
-      - 'assets/samples/**'
-      - 'LICENSE-*'
-      - 'README*.md'
-      - 'docs/build.md'
-      - 'docs/download.md'
-      - 'docs/release-notes/**'
+      - '.github/workflows/model-reviewer-release.yml'
+      - 'apps/model-reviewer/scripts/release/**'
+      - 'apps/model-reviewer/about.toml'
+      - 'apps/model-reviewer/deny.toml'
+      - 'apps/model-reviewer/Cargo.*'
+      - 'apps/model-reviewer/rust-toolchain.toml'
+      - 'apps/model-reviewer/crates/**'
+      - 'apps/model-reviewer/assets/samples/**'
+      - 'apps/model-reviewer/LICENSE-*'
+      - 'apps/model-reviewer/README*.md'
+      - 'apps/model-reviewer/docs/build.md'
+      - 'apps/model-reviewer/docs/download.md'
+      - 'apps/model-reviewer/docs/release-notes/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: distribution-${{ github.ref }}
+  group: model-reviewer-distribution-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
+    working-directory: apps/model-reviewer
 
 jobs:
   prepare:
@@ -49,8 +50,8 @@ jobs:
           import os, tomllib
           version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
           if os.environ["GITHUB_EVENT_NAME"] == "push":
-              if os.environ["GITHUB_REF"] != f"refs/tags/v{version}":
-                  raise SystemExit(f"Expected tag v{version}")
+              if os.environ["GITHUB_REF"] != f"refs/tags/model-reviewer-v{version}":
+                  raise SystemExit(f"Expected tag model-reviewer-v{version}")
               if not Path(f"docs/release-notes/v{version}.md").is_file():
                   raise SystemExit("Release notes missing for this tag")
           accepted = tomllib.loads(Path("about.toml").read_text())["accepted"]
@@ -72,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notices
-          path: target/notices/THIRD-PARTY-LICENSES
+          path: apps/model-reviewer/target/notices/THIRD-PARTY-LICENSES
           if-no-files-found: error
           overwrite: true
 
@@ -102,7 +103,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: notices
-          path: target/notices
+          path: apps/model-reviewer/target/notices
       - name: Install Linux build and display packages
         if: runner.os == 'Linux'
         run: |
@@ -162,19 +163,19 @@ jobs:
         if: "!cancelled() && steps.smoke.outcome != 'skipped'"
         with:
           name: smoke-${{ matrix.system }}
-          path: target/package/smoke/
+          path: apps/model-reviewer/target/package/smoke/
           if-no-files-found: error
           overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.system }}
-          path: target/package/dist/*
+          path: apps/model-reviewer/target/package/dist/*
           if-no-files-found: error
           overwrite: true
           compression-level: 0
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/model-reviewer-v')
     needs: [prepare, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -214,7 +215,7 @@ jobs:
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           draft: true
-          body_path: docs/release-notes/${{ github.ref_name }}.md
+          body_path: apps/model-reviewer/docs/release-notes/v${{ needs.prepare.outputs.version }}.md
           fail_on_unmatched_files: true
           files: |
             dist/model-reviewer-${{ needs.prepare.outputs.version }}-macos-universal.zip
