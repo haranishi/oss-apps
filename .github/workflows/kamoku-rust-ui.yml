@@ -1,11 +1,15 @@
 # Build the production Rust UI once; callers embed the exact generated assets.
-name: rust-ui
+name: kamoku-rust-ui
 
 on:
   workflow_call:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: apps/kamoku
 
 jobs:
   wasm-browser:
@@ -28,5 +32,5 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           path: |
-            ui/rust/pkg/kamoku_ui.js
-            ui/rust/pkg/kamoku_ui_bg.wasm
+            apps/kamoku/ui/rust/pkg/kamoku_ui.js
+            apps/kamoku/ui/rust/pkg/kamoku_ui_bg.wasm

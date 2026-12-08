@@ -1,7 +1,10 @@
+# kamoku（apps/kamoku）の検査。
+# 毎回起動し、kamoku を変えていないときは changes の結果で全部のジョブを飛ばす。
+# workflow の paths では絞らない（起動しない検査は報告されず、必須の検査にできないため）。
 # 使うActionsは、タグでなくコミットのハッシュで固定している（乗っ取りへの備え）。
 # 更新はDependabotが、ハッシュとバージョンのコメントをまとめて直すPRを出す。
 
-name: ci
+name: kamoku
 
 on:
   push:
@@ -11,20 +14,47 @@ on:
 permissions:
   contents: read
 
+# グループ名にアプリ名を入れる。入れないと、同じリポジトリの他のアプリの検査を打ち切る。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: kamoku-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
+# run にだけ効く。uses のActionには、場所を個別に渡す。
+defaults:
+  run:
+    working-directory: apps/kamoku
+
 jobs:
+  changes:
+    name: 変更の有無
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        uses: ./.github/actions/changes
+        with:
+          paths: |
+            apps/kamoku/
+            .github/workflows/kamoku-
+            .github/actions/changes/
+
   rust-ui:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: Rust UIの生成と検査
-    uses: ./.github/workflows/rust-ui.yml
+    uses: ./.github/workflows/kamoku-rust-ui.yml
 
   test:
-    needs: rust-ui
+    needs: [changes, rust-ui]
+    if: needs.changes.outputs.run == 'true'
     name: 試験 (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -38,7 +68,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rust-ui-assets
-          path: ui/rust/pkg
+          path: apps/kamoku/ui/rust/pkg
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --locked
@@ -47,7 +77,8 @@ jobs:
           RUSTDOCFLAGS: -D warnings
 
   msrv:
-    needs: rust-ui
+    needs: [changes, rust-ui]
+    if: needs.changes.outputs.run == 'true'
     name: 最小のRustバージョン (1.89)
     runs-on: ubuntu-latest
     steps:
@@ -57,11 +88,13 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rust-ui-assets
-          path: ui/rust/pkg
+          path: apps/kamoku/ui/rust/pkg
       - run: rustup toolchain install 1.89 --profile minimal
       - run: cargo +1.89 check --workspace --locked
 
   deny:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: 依存のライセンスと脆弱性
     runs-on: ubuntu-latest
     steps:
@@ -71,8 +104,11 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
         with:
           command: check
+          manifest-path: apps/kamoku/Cargo.toml
 
   reuse:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: ライセンス表示 (REUSE)
     runs-on: ubuntu-latest
     steps:
@@ -80,8 +116,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
+        with:
+          args: --root apps/kamoku lint
 
   docs:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: 文書のリンクと、台帳の固定値の別計算
     runs-on: ubuntu-latest
     steps:
@@ -94,6 +134,8 @@ jobs:
       - run: python3 -m unittest discover -s tools/tests -v
 
   ui:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: 画面の静的検査と検査器の試験
     runs-on: ubuntu-latest
     steps:
@@ -108,7 +150,8 @@ jobs:
       - run: node ui/dev/check-policy.mjs
 
   e2e:
-    needs: rust-ui
+    needs: [changes, rust-ui]
+    if: needs.changes.outputs.run == 'true'
     name: 本物のサーバーでの通し試験（ブラウザ）
     runs-on: ubuntu-latest
     steps:
@@ -118,18 +161,18 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rust-ui-assets
-          path: ui/rust/pkg
+          path: apps/kamoku/ui/rust/pkg
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - run: npm ci
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
       - run: npx playwright install --with-deps chromium
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
       # ローカルと同じ入口で、ビルド・スモーク・操作・契約・撮影まで通す。
       - run: cargo build -p kamoku-app --bin kamoku --locked --message-format=json-render-diagnostics > "$RUNNER_TEMP/kamoku-build.jsonl"
       - run: KAMOKU_BIN="$(python3 ../tools/cargo-executable.py "$RUNNER_TEMP/kamoku-build.jsonl")" ./run-real.sh
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
       - run: python3 tools/test-rust-ui.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: success()
@@ -137,12 +180,14 @@ jobs:
           name: rust-ui-synthetic-screens-and-metrics
           if-no-files-found: error
           path: |
-            e2e/rust-ui-results/journal-390.png
-            e2e/rust-ui-results/journal-768.png
-            e2e/rust-ui-results/journal-1440.png
-            e2e/rust-ui-results/metrics.json
+            apps/kamoku/e2e/rust-ui-results/journal-390.png
+            apps/kamoku/e2e/rust-ui-results/journal-768.png
+            apps/kamoku/e2e/rust-ui-results/journal-1440.png
+            apps/kamoku/e2e/rust-ui-results/metrics.json
 
   web-demo:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     name: ブラウザのお試し版
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -164,27 +209,37 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
       - run: npx playwright install --with-deps chromium
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
       - run: npx playwright test -c web-demo.config.mjs
-        working-directory: e2e
+        working-directory: apps/kamoku/e2e
         env:
-          KAMOKU_WEB_DEMO_SHOTS: ${{ github.workspace }}/target/web-demo-shots
+          KAMOKU_WEB_DEMO_SHOTS: ${{ github.workspace }}/apps/kamoku/target/web-demo-shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-demo
           if-no-files-found: error
-          path: target/web-demo
+          path: apps/kamoku/target/web-demo
 
-  secrets:
-    name: 秘密情報と実データの走査
+  # 秘密情報の走査は、リポジトリ全体に掛ける repo.yml の secrets に移した。
+
+  gate:
+    # main の保護で必須にしている名前。変えるときは保護の設定も直す。
+    name: kamoku-gate
+    if: always()
+    needs: [changes, rust-ui, test, msrv, deny, reuse, docs, ui, e2e, web-demo]
     runs-on: ubuntu-latest
+    # checkout しないので apps/kamoku が無い。作業場所を戻さないと、ジョブが始まる前に失敗する。
+    defaults:
+      run:
+        working-directory: .
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+      - name: 走った検査に失敗か中止があれば、ここで止める
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
