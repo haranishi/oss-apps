@@ -14,8 +14,8 @@ CIは Linux と macOS で動いています。Windows向けの処理は書いて
 ## 1. デモで試す
 
 ```
-git clone https://github.com/haranishi/kamoku
-cd kamoku
+git clone https://github.com/haranishi/oss-apps
+cd oss-apps/apps/kamoku
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.129 --locked
 bash tools/build-rust-ui.sh

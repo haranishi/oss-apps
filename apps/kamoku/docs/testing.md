@@ -35,7 +35,7 @@
 
 ## CIで流れるもの
 
-PRごとに、次のジョブが流れます（`.github/workflows/ci.yml`）。
+PRごとに、次のジョブが流れます（リポジトリの最上位の `.github/workflows/kamoku-ci.yml`）。
 
 - 試験（Linux と macOS）: 書式、clippy、全試験、文書の警告
 - 最小のRustバージョン（1.89）、依存のライセンスと脆弱性（cargo deny）、ライセンス表示（REUSE）

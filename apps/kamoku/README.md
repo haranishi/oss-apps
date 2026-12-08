@@ -2,7 +2,7 @@
 
 自分のパソコンの中だけで帳簿をつける、日本の個人事業主のための会計ソフトです。ブラウザで開く画面と、追記だけの台帳を持ち、データはSQLiteのファイル1つに入ります。Rustで作るオープンソースで、いまは **最初のアルファ版（作業中）** です。
 
-[![CI](https://github.com/haranishi/kamoku/actions/workflows/ci.yml/badge.svg)](https://github.com/haranishi/kamoku/actions/workflows/ci.yml)
+[![CI](https://github.com/haranishi/oss-apps/actions/workflows/kamoku-ci.yml/badge.svg)](https://github.com/haranishi/oss-apps/actions/workflows/kamoku-ci.yml)
 
 ![ホーム画面（合成データ）](docs/images/home.png)
 
@@ -10,8 +10,8 @@
 
 ## 合成データで試す
 ```
-git clone https://github.com/haranishi/kamoku
-cd kamoku
+git clone https://github.com/haranishi/oss-apps
+cd oss-apps/apps/kamoku
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.129 --locked
 bash tools/build-rust-ui.sh
