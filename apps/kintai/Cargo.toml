@@ -6,8 +6,8 @@ members = ["crates/*"]
 version = "0.0.1"
 edition = "2024"
 rust-version = "1.88"
-repository = "https://github.com/haranishi/kintai"
-homepage = "https://github.com/haranishi/kintai"
+repository = "https://github.com/haranishi/oss-apps"
+homepage = "https://github.com/haranishi/oss-apps/tree/main/apps/kintai"
 # crates.io への公開は、名前が確定してから決める。
 publish = false
 

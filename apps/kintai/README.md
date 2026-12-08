@@ -1,6 +1,6 @@
 # kintai（勤怠）
 
-[![ci](https://github.com/haranishi/kintai/actions/workflows/ci.yml/badge.svg)](https://github.com/haranishi/kintai/actions/workflows/ci.yml)
+[![ci](https://github.com/haranishi/oss-apps/actions/workflows/kintai-ci.yml/badge.svg)](https://github.com/haranishi/oss-apps/actions/workflows/kintai-ci.yml)
 
 [English quickstart](docs/en/quickstart.md) · [月次画面](docs/review.md) · [MCP](docs/mcp.md) · [試験とCI](docs/testing.md)
 
@@ -56,7 +56,7 @@ cargo build --release
 
 ## つながり
 
-会計OSS [kamoku](https://github.com/haranishi/kamoku) へ、給与の仕訳を渡す構想があります。部品どうしはデータベースを共有せず、版つきのファイルで受け渡します（[全体の構想](docs/suite.md)）。
+会計OSS [kamoku](https://github.com/haranishi/oss-apps/tree/main/apps/kamoku) へ、給与の仕訳を渡す構想があります。部品どうしはデータベースを共有せず、版つきのファイルで受け渡します（[全体の構想](docs/suite.md)）。
 
 ## 出典・ライセンス・貢献
 

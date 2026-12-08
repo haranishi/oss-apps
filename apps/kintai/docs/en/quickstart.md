@@ -10,7 +10,7 @@ See the [disclaimer](../../DISCLAIMER.md) and [supported scope](../features.md).
 
 ## Try a synthetic employee
 
-Requires Rust 1.88 or newer. Run from the repository root:
+Requires Rust 1.88 or newer. Run from `apps/kintai`:
 
 ```sh
 cargo build -p kintai-cli --release --locked
@@ -42,7 +42,7 @@ over MCP stdio. Tools are `kintai_employees` and `kintai_monthly_report` (option
 An AI client may send results to its provider. [Setup and boundaries](../mcp.md).
 
 Live punching, approvals and persistent storage remain Phase 1 work. Payroll
-amounts and accounting-journal exports to [kamoku](https://github.com/haranishi/kamoku)
+amounts and accounting-journal exports to [kamoku](https://github.com/haranishi/oss-apps/tree/main/apps/kamoku)
 remain Phase 2. The two applications do not share a database.
 
 ## Contribute

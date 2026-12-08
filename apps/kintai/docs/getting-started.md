@@ -10,8 +10,8 @@ kintai（勤怠）を手元で動かし、合成データの出力を読むま�
 ## 1. 組み立てる
 
 ```sh
-git clone https://github.com/haranishi/kintai
-cd kintai
+git clone https://github.com/haranishi/oss-apps
+cd oss-apps/apps/kintai
 cargo build --release
 ```
 

@@ -6,7 +6,7 @@ Rustで計算した月次の結果を、1つのHTMLファイルとして保存�
 
 ## まず1人分を開く
 
-リポジトリのルートで実行します。入力は架空の従業員です。
+`apps/kintai` で実行します。入力は架空の従業員です。
 
 ```sh
 cargo run --locked -p kintai-cli -- review \
