@@ -1,0 +1,26 @@
+# 作業一覧：4つのリポジトリを1つにまとめる
+
+- [ ] 1. 土台
+  - 最上位の文書とライセンス、変更の判定（`.github/actions/changes`）、リポジトリ全体の検査（`repo.yml`）、この仕様
+  - _Requirements: 4, 5_
+- [ ] 2. 履歴の書き直しと取り込み（4アプリ）
+  - GitHub から取り直した複製で書き直し、中身の一致を確かめ、対応表を `commit-map/` に残す
+  - _Requirements: 1, 2, 3_
+- [ ] 3. kintai の配線（先行）
+  - workflow の移し替え、最上位を前提にした処理の直し、リンクの直し。PR で検査が通ることを確かめる
+  - _Requirements: 4, 6, 7, 10_
+- [ ] 4. kamoku・model-reviewer・meibo の配線
+  - kintai と同じ型で、アプリごとの PR にして検査を通す
+  - _Requirements: 4, 6, 7, 10_
+- [ ] 5. 仕上げ
+  - Dependabot の統合、Issue と PR のひな形、README のアプリ一覧
+  - _Requirements: 7, 8_
+- [ ] 6. リポジトリの設定
+  - main の保護、秘密の検知と push の保護、非公開の脆弱性報告、概要欄とトピック
+  - _Requirements: 5_
+- [ ] 7. 切り替え（アプリごと）
+  - 元の main が取り込み時点から進んでいないことを確かめ、移転の案内を書いて読み取り専用にする
+  - _Requirements: 9_
+- [ ] 8. 検証の記録
+  - `verification.md` に、中身の一致・検査の結果・設定の確認を残す
+  - _Requirements: 1〜10_

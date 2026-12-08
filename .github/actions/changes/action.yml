@@ -1,0 +1,74 @@
+# アプリごとの検査を「変えたときだけ」走らせるための判定。
+# workflow の paths で絞ると、起動しなかった検査が報告されず、必須の検査にできない。
+# そこで workflow は毎回起動し、この判定の結果でジョブを飛ばす。判定できないときは走らせる。
+name: Detect whether an app changed
+description: Tell whether the pull request or push touches the given paths. Answers "true" when it cannot tell.
+
+inputs:
+  paths:
+    description: Path prefixes relative to the repository root, one per line.
+    required: true
+
+outputs:
+  run:
+    description: "'true' when a listed path changed or the change set is unknown, otherwise 'false'."
+    value: ${{ steps.decide.outputs.run }}
+
+runs:
+  using: composite
+  steps:
+    - id: decide
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+        PATHS: ${{ inputs.paths }}
+      run: |
+        set -euo pipefail
+
+        decide() {
+          echo "run=$1" >> "$GITHUB_OUTPUT"
+          echo "run=$1 ($2)"
+          exit 0
+        }
+
+        case "$EVENT_NAME" in
+          pull_request)
+            # 呼び出し側は fetch-depth: 2 で checkout する。PR の checkout は「base へのマージ」で、1つ目の親が base。
+            if ! git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+              decide true "the checkout is not a merge of the pull request"
+            fi
+            from='HEAD^1'
+            ;;
+          push)
+            if [[ "$BEFORE" =~ ^0*$ ]]; then
+              decide true "no previous commit"
+            fi
+            if ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+              if ! git fetch --quiet --no-tags --depth=1 origin "$BEFORE" 2> /dev/null; then
+                decide true "the previous commit is not available"
+              fi
+            fi
+            from="$BEFORE"
+            ;;
+          *)
+            decide true "event $EVENT_NAME"
+            ;;
+        esac
+
+        if ! changed="$(git diff --name-only "$from" HEAD)"; then
+          decide true "git diff failed"
+        fi
+
+        while IFS= read -r prefix; do
+          if [[ -z "$prefix" ]]; then
+            continue
+          fi
+          while IFS= read -r file; do
+            if [[ "$file" == "$prefix"* ]]; then
+              decide true "$file"
+            fi
+          done <<< "$changed"
+        done <<< "$PATHS"
+
+        decide false "no listed path changed"
