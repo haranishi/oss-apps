@@ -1,3 +1,3 @@
 # 秘密情報の走査（gitleaks）が拾う、本物ではない値。1行が「コミット:ファイル:規則:行」。
 # meibo の試験が使う作り物の submission_key（0123456789abcdef の繰り返し）。
-a4efd389cb5ed8845790ac76c8fd7dde503ca30b:apps/meibo/crates/app/src/hosted/http/access_tests/leads.rs:generic-api-key:81
+94e0c82a9b09a7d709a5043831e7455fb31c91de:apps/meibo/crates/app/src/hosted/http/access_tests/leads.rs:generic-api-key:81

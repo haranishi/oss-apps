@@ -1,0 +1,105 @@
+{
+  "feature_name": "public-data-importers",
+  "language": "ja",
+  "phase": "completed",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "execution_authorization": {
+    "basis": "2026-10-26 maintainer request to implement remaining features and publish",
+    "real_data_connection_to_crm": true,
+    "public_source_release": true,
+    "ship_real_data_in_repository": false
+  },
+  "task_graph_review": "independent PASS",
+  "verification": {
+    "integrated_tests_passed": 289,
+    "ignored_existing_benchmarks": 3,
+    "check_all": "passed",
+    "advisories": "passed",
+    "msrv": "1.88 passed",
+    "reuse": "3.3 compliant",
+    "secret_scan": "zero findings",
+    "independent_boundary_review": "APPROVED",
+    "external_cloud_deployed": false
+  },
+  "ready_for_implementation": false,
+  "continuation": {
+    "request_date": "2026-11-11",
+    "basis": "User asked to resume data acquisition and the related OSS CRM, create PR and merge; parent approved bounded idempotent synchronization extension",
+    "tasks": [
+      "4.1",
+      "4.2"
+    ],
+    "new_paid_subscription": false,
+    "sanity_review": "PASS parent inline: same existing core-owned public fields, exact name comparison, erase/older checks preserved",
+    "task4.1": {
+      "decision": "PASS",
+      "tests": 189,
+      "existing_ignored": 3,
+      "independent_review": "APPROVED",
+      "independent_focused_tests": 9,
+      "original_symptom_reproduced": true
+    },
+    "task4.2": {
+      "decision": "PASS",
+      "source_companies": 4453446,
+      "crm_companies": 4456413,
+      "retained_older_companies": 2967,
+      "first_sync": {
+        "inserted": 5469,
+        "updated": 12417,
+        "skipped": 4435560
+      },
+      "replay": {
+        "inserted": 0,
+        "updated": 0,
+        "skipped": 4453446
+      },
+      "full_source_mapping_mismatches": 0,
+      "old_company_missing": 0,
+      "sales_fields_changed": 0,
+      "unchanged_row_timestamp_changes": 0,
+      "source_and_original_crm_preserved": true,
+      "browser_checks": 6,
+      "browser_widths": [
+        390,
+        768,
+        1440
+      ],
+      "browser_errors": 0,
+      "independent_review": "APPROVED",
+      "sqlite_dependency_revalidation": "remote-storage5.2_PASS"
+    },
+    "validation": {
+      "decision": "GO",
+      "claim_status": "VERIFIED",
+      "task4.1": "PASS",
+      "task4.2": "PASS",
+      "sqlite_update": "PASS",
+      "ci_and_main": {
+        "run": "https://github.com/haranishi/meibo/actions/runs/42852401505",
+        "source_head": "bfd227e915a296dbd254829b1fb982721413dddb",
+        "quality": "PASS",
+        "cloud": "PASS",
+        "worker": "PASS",
+        "msrv_1_89": "PASS",
+        "online_advisories": "PASS",
+        "main": "2a30db2b90ad93759472352569b54ad370308caf",
+        "reviewed_tree_matches_main": true
+      },
+      "external_cloud_deployed": false
+    }
+  }
+}
