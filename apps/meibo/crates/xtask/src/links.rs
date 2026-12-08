@@ -20,9 +20,16 @@ fn private(path: &Path) -> bool {
             n.starts_with("out-") || n.starts_with("notes_")
         })
 }
+fn tracked(root: &Path) -> Result<bool> {
+    let git = output(root, "git", &["ls-files", "-c"])?;
+    Ok(git.status.success() && !git.stdout.is_empty())
+}
 fn files(root: &Path) -> Result<Vec<PathBuf>> {
     let git = output(root, "git", &["ls-files", "-o", "-c", "--exclude-standard"])?;
-    if git.status.success() && root.join(".git").exists() {
+    // git の一覧を使うのは、root がリポジトリの最上位のときと、root の下を git が管理しているとき
+    // （複数のアプリを1つのリポジトリに置くと、最上位は root より上になる）。
+    // どちらでもない場所（管理していない一時フォルダなど）は、フォルダをたどる。
+    if git.status.success() && (root.join(".git").exists() || tracked(root)?) {
         Ok(lines(&String::from_utf8_lossy(&git.stdout))
             .iter()
             .map(|s| root.join(s))
@@ -164,5 +171,25 @@ mod tests {
         assert!(!external("HTTP:x"));
         assert_eq!(lines("a\r\nb\u{2028}\n"), vec!["a", "b", ""]);
         assert!(private(Path::new("research/out-a.md")));
+    }
+    #[test]
+    fn a_tracked_folder_below_the_repository_root_uses_the_git_listing() {
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path().join("apps/app");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(repository.path().join(".gitignore"), "ignored.md\n").unwrap();
+        fs::write(root.join("kept.md"), "x\n").unwrap();
+        fs::write(root.join("ignored.md"), "x\n").unwrap();
+        let git = |args: &[&str]| {
+            let done = output(repository.path(), "git", args).unwrap();
+            assert!(done.status.success(), "{args:?}");
+        };
+        git(&["init", "--quiet"]);
+        // git が何も管理していない間は、フォルダをたどる（無視の指定は効かない）。
+        assert!(files(&root).unwrap().contains(&root.join("ignored.md")));
+        git(&["add", "apps/app/kept.md"]);
+        let listed = files(&root).unwrap();
+        assert!(listed.contains(&root.join("kept.md")));
+        assert!(!listed.contains(&root.join("ignored.md")));
     }
 }
