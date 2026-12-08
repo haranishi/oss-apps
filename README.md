@@ -17,7 +17,7 @@ A home for small Rust apps and tools kept by the same maintainer. Each app lives
 
 ## 元のリポジトリ
 
-2026年12月に、4つのリポジトリをここへまとめました。元のリポジトリは消さずに残しています。それまでの PR の記録と、model-reviewer 0.1.0 の配布物は、元の場所にあります。
+2026年12月に、4つのリポジトリをここへまとめました。元のリポジトリは消さず、読み取り専用で残しています。それまでの PR の記録と、model-reviewer 0.1.0 の配布物は、元の場所にあります。
 
 - [haranishi/kintai](https://github.com/haranishi/kintai)
 - [haranishi/kamoku](https://github.com/haranishi/kamoku)
