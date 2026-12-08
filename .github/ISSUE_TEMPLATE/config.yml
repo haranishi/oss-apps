@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: セキュリティの報告（非公開）
+    url: https://github.com/haranishi/oss-apps/security/advisories/new
+    about: 脆弱性、計算結果を黙って変える入力、改ざん検知を迂回する方法、個人情報が漏れる経路は、公開のIssueに書かず、こちらから知らせてください。

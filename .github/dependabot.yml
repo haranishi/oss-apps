@@ -1,0 +1,28 @@
+# 依存の更新は、アプリをまたいで1つの PR にまとめる（同じ更新がアプリごとに別々に届かないようにする）。
+# 版の大きな更新（major）はまとめず、1件ずつ届く。model-reviewer と meibo の cargo・npm は、元から対象外。
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories: ["/apps/kintai", "/apps/kamoku"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories: ["/apps/kintai", "/apps/kamoku/e2e"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
