@@ -7,7 +7,7 @@ The existing Rust, MSRV, cloud integration, and Worker CI jobs remain separate g
 ## Prerequisites and checks
 
 Use the Rust version in [Contributing](../CONTRIBUTING.md), Node 24.22.1, and npm 12.2.1.
-Build from the repository root. `CARGO_TARGET_DIR`, `TMPDIR`, npm's cache, and
+Build from `apps/meibo`. `CARGO_TARGET_DIR`, `TMPDIR`, npm's cache, and
 `PLAYWRIGHT_BROWSERS_PATH` may point to mounted external storage. Check its identity and
 free space before installing dependencies or building. Do not create a directory in place
 of an unmounted drive. Set `RUST_TEST_THREADS=1` on hosts with limited temporary storage.

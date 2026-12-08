@@ -6,7 +6,7 @@ PRのマージ前には、[専用テスト環境](browser-testing.md)で合成10
 
 ## 起動する
 
-リポジトリのルートで、未作成の名前を指定してデモDBを作り、起動します。既存DBを使う場合はdemoを実行せずserveだけを実行します。
+`apps/meibo` で、未作成の名前を指定してデモDBを作り、起動します。既存DBを使う場合はdemoを実行せずserveだけを実行します。
 
 ```sh
 cargo run -p meibo-app -- demo demo.db --rows 100

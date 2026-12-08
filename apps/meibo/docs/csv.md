@@ -4,7 +4,7 @@
 
 ## 起動と最初の操作
 
-リポジトリのルートで実行します。データを外部へ送信しません。
+`apps/meibo` で実行します。データを外部へ送信しません。
 
 ```sh
 cargo run -p meibo-app -- demo demo.db --rows 100

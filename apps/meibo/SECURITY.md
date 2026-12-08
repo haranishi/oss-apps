@@ -5,7 +5,7 @@ Security fixes target the current development branch.
 
 ## Report a vulnerability
 
-Use GitHub's private [Report a vulnerability](https://github.com/haranishi/meibo/security/advisories/new) action.
+Use GitHub's private [Report a vulnerability](https://github.com/haranishi/oss-apps/security/advisories/new) action.
 If unavailable, open an issue containing only a request for a private reporting channel.
 Do not post an exploit, credentials, personal data, or a customer database in a public issue.
 

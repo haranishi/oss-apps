@@ -59,7 +59,7 @@
 
 ## 実行物（Req 5・6）
 - `Dockerfile` に `demo` ターゲットを足す。起動コマンドは `sh -c` で `MEIBO_DOMAIN`（必須）と `PORT`（既定4317）を展開し、起動のたびに新しい作業用ディレクトリ（`/tmp/meibo-demo-<時刻>-<pid>`）を指定して `meibo hosted ... serve --public-demo ...` を実行する。実行先の保存領域が再起動で消えない場合も、前回の残りに依存しない。
-- `.github/workflows/demo-image.yml`: 手動実行と `demo-v*` タグで、linux/amd64のイメージを作り、公開と同じ起動引数で起動して、公開ゲート（検証 1から3）を通す。通ったことを確かめるための検査で、イメージの公開先（レジストリ）には置かない。配備は、検査済みの同じ版のソースから行う。
+- リポジトリの最上位の `.github/workflows/meibo-demo-image.yml`: 手動実行と `meibo-demo-v*` タグで、linux/amd64のイメージを作り、公開と同じ起動引数で起動して、公開ゲート（検証 1から3）を通す。通ったことを確かめるための検査で、イメージの公開先（レジストリ）には置かない。配備は、検査済みの同じ版のソースから行う。
 - `deploy/demo/cloudflare/`（新規）: デモ専用のWorker（小さな逆プロキシ）とwranglerの設定。
   - 公開側の `Host` を、そのままコンテナへ渡す（既存の `cloudflare/src/container.ts` と同じく明示する）。
   - 静的な応答（`/login.css`・`/login.js`・`/public-entry.*`）と入口（`/login`・300秒）は、Workerが一定時間保持する（Cookieを伴わない200の応答だけ。製品の応答は `no-store` のまま変えない）。保持した応答は、起動中のコンテナへ届かない。
