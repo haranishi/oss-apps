@@ -1,7 +1,12 @@
-name: CI
+# meibo（apps/meibo）の検査。
+# 毎回起動し、meibo を変えていないときは changes の結果で全部のジョブを飛ばす。
+# workflow の paths では絞らない（起動しない検査は報告されず、必須の検査にできないため）。
+
+name: meibo
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -12,8 +17,33 @@ env:
   CARGO_TERM_COLOR: always
   RUST_TEST_THREADS: "2"
 
+# run にだけ効く。uses のActionには、場所を個別に渡す。
+defaults:
+  run:
+    working-directory: apps/meibo
+
 jobs:
+  changes:
+    name: 変更の有無
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        uses: ./.github/actions/changes
+        with:
+          paths: |
+            apps/meibo/
+            .github/workflows/meibo-
+            .github/actions/changes/
+
   browser:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -21,7 +51,7 @@ jobs:
       CARGO_BUILD_JOBS: "2"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_DEV_INCREMENTAL: "false"
-      MEIBO_TEST_BINARY: ${{ github.workspace }}/target/debug/meibo
+      MEIBO_TEST_BINARY: ${{ github.workspace }}/apps/meibo/target/debug/meibo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,13 +74,13 @@ jobs:
           tar -xJf "$RUNNER_TEMP/meibo-node.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/node-v24.22.1-linux-x64/bin" >> "$GITHUB_PATH"
       - name: Install locked browser tooling and Chromium headless shell
-        working-directory: cloudflare
+        working-directory: apps/meibo/cloudflare
         run: |
           npm install --global npm@12.2.1
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium --only-shell
       - name: Check fixture lifecycle and the three viewport browser flows
-        working-directory: cloudflare
+        working-directory: apps/meibo/cloudflare
         env:
           TMPDIR: ${{ runner.temp }}
           MEIBO_TEST_OUTPUT: ${{ runner.temp }}/meibo-browser-results
@@ -59,8 +89,8 @@ jobs:
           npm run test:browser
       - name: Exercise both read-only mailbox and calendar connectors with synthetic providers
         env:
-          MEIBO_BINARY: ${{ github.workspace }}/target/debug/meibo
-          PLAYWRIGHT_MODULE: ${{ github.workspace }}/cloudflare/node_modules/playwright/index.mjs
+          MEIBO_BINARY: ${{ github.workspace }}/apps/meibo/target/debug/meibo
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/apps/meibo/cloudflare/node_modules/playwright/index.mjs
           TMPDIR: ${{ runner.temp }}
         run: |
           node --test crates/app/tests/activity-providers.cjs
@@ -75,6 +105,8 @@ jobs:
           if-no-files-found: ignore
 
   worker:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -92,20 +124,22 @@ jobs:
           tar -xJf "$RUNNER_TEMP/meibo-node.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/node-v24.22.1-linux-x64/bin" >> "$GITHUB_PATH"
       - name: Install pinned tooling
-        working-directory: cloudflare
+        working-directory: apps/meibo/cloudflare
         run: npm install --global npm@12.2.1 && npm ci --ignore-scripts
       - name: Check generated types, boundaries, publication gates and shell
-        working-directory: cloudflare
+        working-directory: apps/meibo/cloudflare
         env:
           WRANGLER_SEND_METRICS: "false"
         run: npm run check
       - name: Build Worker without provider mutations
-        working-directory: cloudflare
+        working-directory: apps/meibo/cloudflare
         env:
           WRANGLER_SEND_METRICS: "false"
         run: npx --no-install wrangler deploy --dry-run --containers-rollout none --outdir "$RUNNER_TEMP/meibo-worker"
 
   quality:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -126,6 +160,8 @@ jobs:
         run: cargo xtask check-all
 
   msrv:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -144,6 +180,8 @@ jobs:
         run: cargo check --workspace --all-targets --locked --features meibo-db/integration-tests,meibo-core/integration-tests,meibo-app/integration-tests
 
   cloud:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -166,3 +204,25 @@ jobs:
         run: cargo fetch --locked
       - name: Build, lint, run every cloud integration target, and audit cloud policies
         run: cargo xtask check-cloud
+
+  # 秘密情報の走査は、リポジトリ全体に掛ける repo.yml の secrets が受け持つ。
+
+  gate:
+    # main の保護で必須にしている名前。変えるときは保護の設定も直す。
+    name: meibo-gate
+    if: always()
+    needs: [changes, browser, worker, quality, msrv, cloud]
+    runs-on: ubuntu-latest
+    # checkout しないので apps/meibo が無い。作業場所を戻さないと、ジョブが始まる前に失敗する。
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: 走った検査に失敗か中止があれば、ここで止める
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac

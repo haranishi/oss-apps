@@ -1,20 +1,24 @@
-name: Public demo image
+name: meibo-demo-image
 
 # 公開デモのイメージを、公開と同じ起動引数・同じメモリ（256MiB）で起動し、実ブラウザ（幅390・768・1440px）と
 # HTTPの境界の検査を通す。検査のためのもので、イメージはレジストリへ置かない（配備は、検査済みの版のソースから行う）。
 on:
   workflow_dispatch:
   push:
-    tags: ["demo-v*"]
+    tags: ["meibo-demo-v*"]
   pull_request:
     paths:
-      - ".github/workflows/demo-image.yml"
-      - "Dockerfile"
-      - "crates/**"
-      - "deploy/demo/**"
+      - ".github/workflows/meibo-demo-image.yml"
+      - "apps/meibo/Dockerfile"
+      - "apps/meibo/crates/**"
+      - "apps/meibo/deploy/demo/**"
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: apps/meibo
 
 jobs:
   demo:
@@ -37,13 +41,13 @@ jobs:
           tar -xJf "$RUNNER_TEMP/meibo-node.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/node-v24.22.1-linux-x64/bin" >> "$GITHUB_PATH"
       - name: Install locked browser tooling and Chromium headless shell
-        working-directory: deploy/demo/browser
+        working-directory: apps/meibo/deploy/demo/browser
         run: |
           npm install --global npm@12.2.1
           npm ci --ignore-scripts
           npx --no-install playwright install --with-deps chromium --only-shell
       - name: Run the browser flows and the HTTP gate against the container (256 MiB, three widths)
-        working-directory: deploy/demo/browser
+        working-directory: apps/meibo/deploy/demo/browser
         env:
           TMPDIR: ${{ runner.temp }}
         run: |
@@ -58,7 +62,7 @@ jobs:
               npx --no-install playwright test --config playwright.config.mjs
           done
       - name: Check the Cloudflare Worker and its container configuration
-        working-directory: deploy/demo/cloudflare
+        working-directory: apps/meibo/deploy/demo/cloudflare
         run: |
           npm ci --ignore-scripts
           npm run check
