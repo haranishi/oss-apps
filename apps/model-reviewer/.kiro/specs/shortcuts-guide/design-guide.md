@@ -36,7 +36,7 @@
 
 ## 入口
 - **README（日本語）**: 「起動」の節の前に「使い方は手順書へ」の1行とリンク。**README（英語）**: 「The step-by-step guide is in Japanese」の1行とリンク。
-- **アプリのヘルプ**: 表の下に、[ショートカットの設定] と「手順書: docs/guide/README.md」、[場所を写す]。[場所を写す] は、リポジトリの場所（`Cargo.toml` の `repository` を `env!` で読む）に `/blob/HEAD/docs/guide/README.md` を足した文字を、クリップボードへ入れる（`egui::Context::copy_text`）。ブラウザは開かない（理由は design-decisions.md）。**要確認**: 公開した後の実際の場所で開けること。`repository` が空なら、相対の場所だけを出してボタンを出さない。
+- **アプリのヘルプ**: 表の下に、[ショートカットの設定] と「手順書: docs/guide/README.md」、[場所を写す]。[場所を写す] は、リポジトリの場所（`Cargo.toml` の `repository` を `env!` で読む）に `/blob/HEAD/apps/model-reviewer/docs/guide/README.md` を足した文字を、クリップボードへ入れる（`egui::Context::copy_text`）。ブラウザは開かない（理由は design-decisions.md）。**要確認**: 公開した後の実際の場所で開けること。`repository` が空なら、相対の場所だけを出してボタンを出さない。
 - **設定の画面**: 下端に「くわしくは手順書の 09」の1行（文字だけ）。
 
 ## リンクと画像の検査

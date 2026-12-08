@@ -94,13 +94,17 @@ pub const GUIDE_COPY: &str = "場所を写す";
 /// 列幅の割合。960×600 の何も開いていない画面で、どの句も途中で折れない配分。
 const COLUMN_SHARE: [f32; 4] = [0.21, 0.26, 0.29, 0.24];
 
-/// 手順書の入口（リポジトリの中の場所）。
+/// 手順書の入口（このアプリのフォルダの中の場所）。
 pub const GUIDE_PATH: &str = "docs/guide/README.md";
+
+/// リポジトリの中での、このアプリのフォルダ。リポジトリには複数のアプリが入っていて、
+/// `repository` はリポジトリの最上位を指すので、写す場所にはこれを挟む。
+const APP_DIR: &str = "apps/model-reviewer";
 
 /// [場所を写す] で写す文字。リポジトリの場所（`Cargo.toml` の `repository`）が空なら `None`。
 pub fn guide_url() -> Option<String> {
     let repository = env!("CARGO_PKG_REPOSITORY").trim_end_matches('/');
-    (!repository.is_empty()).then(|| format!("{repository}/blob/HEAD/{GUIDE_PATH}"))
+    (!repository.is_empty()).then(|| format!("{repository}/blob/HEAD/{APP_DIR}/{GUIDE_PATH}"))
 }
 
 /// 操作のキー。未割り当ては「なし」（「A ／ F ／ Home」のように位置で対応する列で使う）。

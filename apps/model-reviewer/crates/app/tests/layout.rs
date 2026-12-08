@@ -847,8 +847,16 @@ fn help_offers_keys_and_guide_location_at_960() {
     };
     press(&mut harness, copy.center());
     let url = help::guide_url().expect("Cargo.toml に repository がある");
-    assert!(url.ends_with("/blob/HEAD/docs/guide/README.md"), "{url}");
     assert!(url.starts_with("https://"), "{url}");
+    // 写す場所は、リポジトリの最上位から見た場所で、そこに手順書が実在する
+    // （アプリのフォルダを動かして場所がずれたら、ここで気づく）。
+    let (_, in_repository) = url.split_once("/blob/HEAD/").expect("blob の場所");
+    assert!(in_repository.ends_with(help::GUIDE_PATH), "{url}");
+    let repository_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    assert!(
+        repository_root.join(in_repository).is_file(),
+        "{in_repository}"
+    );
     // 写した文字は、押したフレーム（離したフレーム）の出力にある。
     assert!(
         harness
