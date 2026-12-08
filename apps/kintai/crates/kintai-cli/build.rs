@@ -32,10 +32,21 @@ fn watch(path: &Path) {
     }
 }
 
+/// ワークスペース（manifest の2つ上）から上へたどり、最初に見つかった `.git`
+/// （フォルダでもファイルでもよい）とその親を返す。リポジトリの最上位が
+/// ワークスペースより上にある（`apps/<名前>/` に置いた）場合も読める。
+/// 見つからないときは、ワークスペースの直下の `.git`（無い）を返す。
+fn find_dot_git(workspace: &Path) -> (PathBuf, PathBuf) {
+    workspace
+        .ancestors()
+        .map(|dir| (dir.to_path_buf(), dir.join(".git")))
+        .find(|(_, dot_git)| dot_git.exists())
+        .unwrap_or_else(|| (workspace.to_path_buf(), workspace.join(".git")))
+}
+
 fn read_git_hash() -> Option<String> {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR")?);
-    let root = manifest.parent()?.parent()?;
-    let dot_git = root.join(".git");
+    let (root, dot_git) = find_dot_git(manifest.parent()?.parent()?);
     // An archive can later become a checkout. Also watch the worktree pointer,
     // including when absent, so Cargo does not cache `unknown` permanently.
     if !dot_git.is_dir() {

@@ -3,6 +3,8 @@
 - AC-17.1 [rust] Build revision metadata refreshes when Git metadata is added to
   an archive, a branch changes, or a packed ref becomes loose. Git worktrees and
   an explicit valid `KINTAI_GIT_HASH` remain supported; archives use `unknown`.
+  The nearest `.git` at or above the workspace is used, so a workspace below the
+  repository root (such as `apps/kintai/`) still reports its revision.
 - AC-17.2 [rust] Mutation verification requires at least one selected mutation.
   A timeout or signal is inconclusive and fails the gate; it is never a detected
   assertion failure. Non-test process failures and compile errors also fail.
