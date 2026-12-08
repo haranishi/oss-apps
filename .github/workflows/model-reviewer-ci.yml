@@ -1,0 +1,125 @@
+# model-reviewer（apps/model-reviewer）の検査。
+# 毎回起動し、model-reviewer を変えていないときは changes の結果で全部のジョブを飛ばす。
+# workflow の paths では絞らない（起動しない検査は報告されず、必須の検査にできないため）。
+# GPUと画面が要る試験（#[ignore]）と、実機の自動操作はここでは走らない。手順は apps/model-reviewer/docs/verify.md。
+
+name: model-reviewer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# グループ名にアプリ名を入れる。入れないと、同じリポジトリの他のアプリの検査を打ち切る。
+concurrency:
+  group: model-reviewer-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# run にだけ効く。uses のActionには、場所を個別に渡す。
+defaults:
+  run:
+    working-directory: apps/model-reviewer
+
+jobs:
+  changes:
+    name: 変更の有無
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        uses: ./.github/actions/changes
+        with:
+          paths: |
+            apps/model-reviewer/
+            .github/workflows/model-reviewer-
+            .github/actions/changes/
+
+  checks:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    name: format and licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
+        with:
+          command: check licenses sources bans
+          manifest-path: apps/model-reviewer/Cargo.toml
+
+  msrv:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    name: minimum Rust version (1.95)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install 1.95 --profile minimal
+      - run: cargo +1.95 check --workspace --all-targets --locked
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    name: clippy and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install
+      - run: cargo clippy --all-targets --workspace --locked -- -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast
+
+  # 秘密情報の走査は、リポジトリ全体に掛ける repo.yml の secrets が受け持つ。
+
+  gate:
+    # main の保護で必須にしている名前。変えるときは保護の設定も直す。
+    name: model-reviewer-gate
+    if: always()
+    needs: [changes, checks, msrv, test]
+    runs-on: ubuntu-latest
+    # checkout しないので apps/model-reviewer が無い。作業場所を戻さないと、ジョブが始まる前に失敗する。
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: 走った検査に失敗か中止があれば、ここで止める
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
