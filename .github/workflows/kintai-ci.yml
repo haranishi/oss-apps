@@ -16,9 +16,10 @@ permissions:
 
 # グループ名にアプリ名を入れる。入れないと、同じリポジトリの他のアプリの検査を打ち切る。
 concurrency:
-  group: kintai-ci-${{ github.ref }}
-  # main への push では打ち切らない。変更の判定は直前の push との差で見るので、
-  # 打ち切られた分は、次の実行でも走らない。
+  # PR では、同じ PR の古い実行を打ち切る。main への push では、push ごとに別のグループにして、
+  # 打ち切りも順番待ちもさせない。順番待ちは1つしか持てず、続けて push すると間の実行が捨てられる。
+  # 変更の判定は直前の push との差で見るので、捨てられた分は、次の実行でも走らない。
+  group: kintai-ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
