@@ -1,18 +1,18 @@
 # 作業一覧：4つのリポジトリを1つにまとめる
 
-- [ ] 1. 土台
+- [x] 1. 土台
   - 最上位の文書とライセンス、変更の判定（`.github/actions/changes`）、リポジトリ全体の検査（`repo.yml`）、この仕様
   - _Requirements: 4, 5_
-- [ ] 2. 履歴の書き直しと取り込み（4アプリ）
+- [x] 2. 履歴の書き直しと取り込み（4アプリ）
   - GitHub から取り直した複製で書き直し、中身の一致を確かめ、対応表を `commit-map/` に残す
   - _Requirements: 1, 2, 3_
-- [ ] 3. kintai の配線（先行）
+- [x] 3. kintai の配線（先行）
   - workflow の移し替え、最上位を前提にした処理の直し、リンクの直し。PR で検査が通ることを確かめる
   - _Requirements: 4, 6, 7, 10_
-- [ ] 4. kamoku・model-reviewer・meibo の配線
+- [x] 4. kamoku・model-reviewer・meibo の配線
   - kintai と同じ型で、アプリごとの PR にして検査を通す
   - _Requirements: 4, 6, 7, 10_
-- [ ] 5. 仕上げ
+- [x] 5. 仕上げ
   - Dependabot の統合、Issue と PR のひな形、README のアプリ一覧
   - _Requirements: 7, 8_
 - [ ] 6. リポジトリの設定

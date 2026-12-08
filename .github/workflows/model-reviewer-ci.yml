@@ -16,7 +16,9 @@ permissions:
 # グループ名にアプリ名を入れる。入れないと、同じリポジトリの他のアプリの検査を打ち切る。
 concurrency:
   group: model-reviewer-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # main への push では打ち切らない。変更の判定は直前の push との差で見るので、
+  # 打ち切られた分は、次の実行でも走らない。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
