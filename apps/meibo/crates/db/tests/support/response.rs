@@ -119,6 +119,10 @@ impl ResponseServer {
         self.count.load(Ordering::SeqCst)
     }
 
+    pub fn take_requests(&self) -> Vec<libsql_hrana::proto::PipelineReqBody> {
+        std::mem::take(&mut *self.requests.lock().unwrap())
+    }
+
     pub fn request_types(&self) -> Vec<Vec<&'static str>> {
         use libsql_hrana::proto::StreamRequest;
         self.requests
@@ -130,6 +134,7 @@ impl ResponseServer {
                     .iter()
                     .map(|request| match request {
                         StreamRequest::Execute(_) => "execute",
+                        StreamRequest::Batch(_) => "batch",
                         StreamRequest::Describe(_) => "describe",
                         StreamRequest::Sequence(_) => "sequence",
                         StreamRequest::StoreSql(_) => "store_sql",

@@ -160,6 +160,7 @@ fn converted_crm_failure_keeps_gate_and_stops_before_audit_or_reuse() {
     );
     unknown(&reply);
     assert_eq!(proxy.triggered(), 1);
+    assert_eq!(proxy.requests_after_fault(), 0);
     let sent = proxy.requests();
     let direct = fixture.store();
     assert!(direct.gate_status().unwrap().is_some());
@@ -195,6 +196,46 @@ fn converted_crm_failure_keeps_gate_and_stops_before_audit_or_reuse() {
             .reply
             .status,
         200
+    );
+}
+
+#[test]
+fn lost_begin_keeps_gate() {
+    let _serial = FIXTURES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let fixture = Fixture::new();
+    let proxy = proxy::FaultProxy::start(fixture.tenant.address()).unwrap();
+    let mut web = Fixture::service(&fixture.control.endpoint(), &proxy.endpoint());
+    let create = fixture.request(
+        "POST",
+        "/api/companies",
+        &json!({"name":"合成","prefecture":13}),
+    );
+    let reply = web.dispatch(&create, AT);
+    assert_eq!(reply.reply.status, 201);
+    let id = serde_json::from_slice::<Value>(&reply.reply.body).unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let save = fixture.request(
+        "POST",
+        &format!("/api/companies/{id}/activities"),
+        &json!({"note":"合成"}),
+    );
+    proxy.arm(proxy::Fault::LoseMatchingWriteResponse("BEGIN IMMEDIATE"));
+    unknown(&web.dispatch(&save, AT));
+    assert_eq!(proxy.triggered(), 1);
+    assert!(fixture.store().gate_status().unwrap().is_some());
+    unknown(&web.dispatch(&save, AT));
+    drop(web);
+    assert_eq!(proxy.requests_after_fault(), 0);
+    assert_eq!(
+        fixture
+            .raw_tenant()
+            .query_row("SELECT count(*) FROM activities", [], |r| r
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
     );
 }
 

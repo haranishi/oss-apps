@@ -5,9 +5,9 @@ mod response;
 mod sqld;
 
 use meibo_db::{
-    Error, ErrorCode, OptionalExtension, RemoteConnection, RemoteOptions,
-    RemoteTransportDiagnostic, RemoteTransportKind, RemoteTransportPhase, RemoteUsage, params,
-    params_from_iter,
+    Connection, Error, ErrorCode, OptionalExtension, RemoteConnection, RemoteErrorKind,
+    RemoteOptions, RemoteTransportDiagnostic, RemoteTransportKind, RemoteTransportPhase,
+    RemoteUsage, TransactionBehavior, params, params_from_iter, remote_error_kind,
 };
 use response::{ResponseServer, response};
 use std::time::{Duration, Instant};
@@ -78,6 +78,39 @@ fn setup_body() -> serde_json::Value {
 
 fn json_response(body: &serde_json::Value) -> Vec<u8> {
     response(200, &serde_json::to_vec(body).unwrap(), false, "")
+}
+
+fn begin_body() -> serde_json::Value {
+    let mut body = setup_body();
+    let results = body["results"].as_array_mut().unwrap();
+    results.push(results[1].clone());
+    body
+}
+
+/// The reply to COMMIT and its conditional ROLLBACK: each step succeeded,
+/// failed with a code, or was skipped.
+fn commit_reply(steps: [Option<Result<(), &str>>; 2]) -> serde_json::Value {
+    let results = steps.map(|step| {
+        matches!(step, Some(Ok(()))).then(|| {
+            serde_json::json!({
+                "cols":[],"rows":[],"affected_row_count":0,"last_insert_rowid":null
+            })
+        })
+    });
+    let errors = steps.map(|step| match step {
+        Some(Err(code)) => Some(serde_json::json!({"code":code,"message":"fixture"})),
+        _ => None,
+    });
+    batch_reply(&results, &errors)
+}
+
+fn batch_reply(
+    results: &[Option<serde_json::Value>],
+    errors: &[Option<serde_json::Value>],
+) -> serde_json::Value {
+    serde_json::json!({"type":"ok","response":{"type":"batch","result":{
+        "step_results":results,"step_errors":errors
+    }}})
 }
 
 remote_test!(options_enforce_deadline_and_response_limits, {
@@ -688,6 +721,197 @@ remote_test!(setup_failure_closes_once_without_sending_any_user_sql, {
         );
         assert!(connection.execute_batch("SELECT 1").is_err());
         assert_eq!(server.count(), 3);
+    }
+});
+
+remote_test!(begin_checks_foreign_keys_before_sending_user_sql, {
+    use libsql_hrana::proto::StreamRequest::{Close, Execute, StoreSql};
+
+    let closed =
+        serde_json::json!({"baton":null,"results":[{"type":"ok","response":{"type":"close"}}]});
+    for failed in 0..5 {
+        let mut setup = begin_body();
+        let results = setup["results"].as_array_mut().unwrap();
+        // Hrana still executes BEGIN after an earlier failed setup step.
+        match failed {
+            0..=2 => {
+                results[failed] = serde_json::json!({"type":"error","error":{"code":"SQLITE_ERROR","message":"fixture"}});
+            }
+            3 => results[2]["response"]["result"]["rows"][0][0]["value"] = "0".into(),
+            _ => {
+                results[3] = serde_json::json!({"type":"error","error":{"code":"SQLITE_BUSY","message":"fixture"}});
+            }
+        }
+        let server = ResponseServer::script(
+            vec![json_response(&setup), json_response(&closed)],
+            Duration::ZERO,
+            false,
+        );
+        let mut connection = Connection::open_remote(options(&server.endpoint())).unwrap();
+        let error = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .and_then(|tx| {
+                tx.execute_batch("INSERT INTO synthetic VALUES(1)")?;
+                tx.commit()
+            })
+            .unwrap_err();
+        if failed == 4 {
+            assert_eq!(error.sqlite_error_code(), Some(ErrorCode::DatabaseBusy));
+            assert!(connection.is_autocommit());
+        } else {
+            assert_eq!(
+                remote_error_kind(&error),
+                Some(RemoteErrorKind::OutcomeUnknown)
+            );
+            assert!(connection.is_poisoned());
+        }
+        let requests = server.take_requests();
+        let [open, close] = requests.as_slice() else {
+            panic!("expected an opening pipeline and one cleanup");
+        };
+        let [
+            StoreSql(stored),
+            Execute(enable),
+            Execute(check),
+            Execute(begin),
+        ] = open.requests.as_slice()
+        else {
+            panic!("unexpected SQL in the opening pipeline");
+        };
+        assert_eq!(stored.sql, "PRAGMA foreign_keys");
+        assert_eq!(enable.stmt.sql.as_deref(), Some("PRAGMA foreign_keys=ON"));
+        assert_eq!(check.stmt.sql_id, Some(stored.sql_id));
+        assert!(check.stmt.sql.is_none());
+        assert_eq!(begin.stmt.sql.as_deref(), Some("BEGIN IMMEDIATE"));
+        assert!(matches!(close.requests.as_slice(), [Close(_)]));
+        assert_eq!(close.baton.as_deref(), setup["baton"].as_str());
+    }
+});
+
+remote_test!(commit_requires_confirmed_close, {
+    let setup = begin_body();
+    let failed =
+        serde_json::json!({"type":"error","error":{"code":"SQLITE_ERROR","message":"fixture"}});
+    for committed in [
+        commit_reply([Some(Ok(())), None]),
+        commit_reply([Some(Err("SQLITE_BUSY")), Some(Ok(()))]),
+    ] {
+        let closing = serde_json::json!({"baton":null,"results":[committed,failed]});
+        let server = ResponseServer::script(
+            vec![json_response(&setup), json_response(&closing)],
+            Duration::ZERO,
+            false,
+        );
+        let connection = Connection::open_remote(options(&server.endpoint())).unwrap();
+        let tx = connection.unchecked_transaction().unwrap();
+        assert_eq!(
+            remote_error_kind(&tx.commit().unwrap_err()),
+            Some(RemoteErrorKind::OutcomeUnknown)
+        );
+        assert!(connection.is_poisoned());
+        drop(connection);
+        assert_eq!(
+            server.request_types(),
+            [
+                vec!["store_sql", "execute", "execute", "execute"],
+                vec!["batch", "close"],
+            ]
+        );
+    }
+});
+
+remote_test!(failed_commit_is_known_only_after_its_rollback, {
+    let closed = serde_json::json!({"type":"ok","response":{"type":"close"}});
+    let rolled_back = |code| commit_reply([Some(Err(code)), Some(Ok(()))]);
+    for (reply, known) in [
+        // ROLLBACK succeeded, so the transaction was open and nothing was stored.
+        (
+            rolled_back("SQLITE_CONSTRAINT_FOREIGNKEY"),
+            Some(ErrorCode::ConstraintViolation),
+        ),
+        (rolled_back("SQLITE_BUSY"), Some(ErrorCode::DatabaseBusy)),
+        (rolled_back("SQLITE_IOERR"), Some(ErrorCode::Unknown)),
+        // No open transaction was left: COMMIT may have been stored.
+        (
+            commit_reply([Some(Err("SQLITE_IOERR")), Some(Err("SQLITE_ERROR"))]),
+            None,
+        ),
+        (commit_reply([Some(Err("SQLITE_IOERR")), None]), None),
+        (commit_reply([None, None]), None),
+        (
+            serde_json::json!({"type":"error","error":{"code":"SQLITE_IOERR","message":"fixture"}}),
+            None,
+        ),
+    ] {
+        let closing = serde_json::json!({"baton":null,"results":[reply,closed]});
+        let server = ResponseServer::script(
+            vec![json_response(&begin_body()), json_response(&closing)],
+            Duration::ZERO,
+            false,
+        );
+        let connection = Connection::open_remote(options(&server.endpoint())).unwrap();
+        let tx = connection.unchecked_transaction().unwrap();
+        let error = tx.commit().unwrap_err();
+        if known.is_some() {
+            assert_eq!(error.sqlite_error_code(), known, "{closing}");
+            assert_eq!(remote_error_kind(&error), None, "{closing}");
+        } else {
+            assert_eq!(
+                remote_error_kind(&error),
+                Some(RemoteErrorKind::OutcomeUnknown),
+                "{closing}"
+            );
+        }
+        assert_eq!(connection.is_poisoned(), known.is_none(), "{closing}");
+        drop(connection);
+        assert_eq!(server.count(), 2, "{closing}");
+    }
+});
+
+remote_test!(malformed_commit_reply_is_unknown, {
+    let done = || {
+        Some(serde_json::json!({
+            "cols":[],"rows":[],"affected_row_count":0,"last_insert_rowid":null
+        }))
+    };
+    let busy = || Some(serde_json::json!({"code":"SQLITE_BUSY","message":"fixture"}));
+    let mut rows = done();
+    rows.as_mut().unwrap()["cols"] = serde_json::json!([{"name":"x","decltype":null}]);
+    let closed = serde_json::json!({"type":"ok","response":{"type":"close"}});
+    for reply in [
+        // A step is missing, or there is one too many.
+        batch_reply(&[done()], &[None]),
+        batch_reply(&[None], &[busy()]),
+        batch_reply(&[done(), None, None], &[None, None, None]),
+        batch_reply(&[None, done(), None], &[busy(), None, None]),
+        batch_reply(&[done(), None], &[None]),
+        batch_reply(&[None, done()], &[busy()]),
+        // A step both succeeded and failed.
+        batch_reply(&[done(), None], &[busy(), None]),
+        batch_reply(&[None, done()], &[busy(), busy()]),
+        // Both COMMIT and ROLLBACK ran.
+        batch_reply(&[done(), done()], &[None, None]),
+        batch_reply(&[done(), None], &[None, busy()]),
+        // COMMIT and ROLLBACK return no columns.
+        batch_reply(&[rows.clone(), None], &[None, None]),
+        batch_reply(&[None, rows], &[busy(), None]),
+    ] {
+        let closing = serde_json::json!({"baton":null,"results":[reply,closed]});
+        let server = ResponseServer::script(
+            vec![json_response(&begin_body()), json_response(&closing)],
+            Duration::ZERO,
+            false,
+        );
+        let connection = Connection::open_remote(options(&server.endpoint())).unwrap();
+        let tx = connection.unchecked_transaction().unwrap();
+        assert_eq!(
+            remote_error_kind(&tx.commit().unwrap_err()),
+            Some(RemoteErrorKind::OutcomeUnknown),
+            "{closing}"
+        );
+        assert!(connection.is_poisoned(), "{closing}");
+        drop(connection);
+        assert_eq!(server.count(), 2, "{closing}");
     }
 });
 

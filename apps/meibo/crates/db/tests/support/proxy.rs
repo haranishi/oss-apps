@@ -1,6 +1,7 @@
 use super::client::{BODY_LIMIT, REQUEST_TIMEOUT, bounded_body, http_client};
 use libsql_hrana::proto::{
-    CloseStreamReq, PipelineReqBody, PipelineRespBody, StreamRequest, StreamResponse, StreamResult,
+    CloseStreamReq, PipelineReqBody, PipelineRespBody, Stmt, StreamRequest, StreamResponse,
+    StreamResult,
 };
 use reqwest::{
     Method,
@@ -460,23 +461,49 @@ fn opens_stream(body: &PipelineReqBody) -> bool {
 }
 
 fn is_control(bytes: &[u8], control: &str) -> bool {
+    let matches = |stmt: &Stmt| {
+        stmt.sql.as_deref().is_some_and(|sql| {
+            sql.trim()
+                .trim_end_matches(';')
+                .trim()
+                .eq_ignore_ascii_case(control)
+        })
+    };
     serde_json::from_slice::<PipelineReqBody>(bytes).is_ok_and(|body| {
-        body.requests.iter().any(|request| {
-            matches!(request, StreamRequest::Execute(request) if request.stmt.sql.as_deref().is_some_and(|sql| {
-                sql.trim().trim_end_matches(';').trim().eq_ignore_ascii_case(control)
-            }))
+        body.requests.iter().any(|request| match request {
+            StreamRequest::Execute(request) => matches(&request.stmt),
+            // A conditional step, ROLLBACK after a failed COMMIT, is not a request of its own.
+            StreamRequest::Batch(request) => request
+                .batch
+                .steps
+                .iter()
+                .any(|step| step.condition.is_none() && matches(&step.stmt)),
+            _ => false,
         })
     })
 }
 
 fn commit_accepted(bytes: &[u8]) -> bool {
     serde_json::from_slice::<PipelineRespBody>(bytes).is_ok_and(|body| {
-        matches!(
-            body.results.as_slice(),
-            [StreamResult::Ok {
-                response: StreamResponse::Execute(_)
-            }]
-        )
+        let Some((first, rest)) = body.results.split_first() else {
+            return false;
+        };
+        let accepted = match first {
+            StreamResult::Ok {
+                response: StreamResponse::Execute(_),
+            } => true,
+            StreamResult::Ok {
+                response: StreamResponse::Batch(batch),
+            } => matches!(batch.result.step_results.first(), Some(Some(_))),
+            _ => false,
+        };
+        accepted
+            && matches!(
+                rest,
+                [] | [StreamResult::Ok {
+                    response: StreamResponse::Close(_)
+                }]
+            )
     })
 }
 
@@ -504,12 +531,15 @@ fn matching_execute(bytes: &[u8], prefix: &str) -> bool {
 
 fn execute_accepted(bytes: &[u8]) -> bool {
     serde_json::from_slice::<PipelineRespBody>(bytes).is_ok_and(|body| {
-        matches!(
-            body.results.first(),
-            Some(StreamResult::Ok {
-                response: StreamResponse::Execute(_)
-            })
-        ) && body
+        // A matching BEGIN can follow the FK setup in the same request.
+        body.results.iter().any(|result| {
+            matches!(
+                result,
+                StreamResult::Ok {
+                    response: StreamResponse::Execute(_)
+                }
+            )
+        }) && body
             .results
             .iter()
             .all(|result| matches!(result, StreamResult::Ok { .. }))

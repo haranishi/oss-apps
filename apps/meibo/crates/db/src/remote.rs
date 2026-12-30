@@ -107,13 +107,24 @@ impl RemoteUsage {
 
     fn add(response: Option<&PipelineRespBody>) {
         let (mut read, mut written) = (0_u64, 0_u64);
+        let mut count = |result: &StmtResult| {
+            read = read.saturating_add(result.rows_read);
+            written = written.saturating_add(result.rows_written);
+        };
         for result in response.map_or(&[][..], |response| response.results.as_slice()) {
-            if let StreamResult::Ok {
-                response: StreamResponse::Execute(execute),
-            } = result
-            {
-                read = read.saturating_add(execute.result.rows_read);
-                written = written.saturating_add(execute.result.rows_written);
+            match result {
+                StreamResult::Ok {
+                    response: StreamResponse::Execute(execute),
+                } => count(&execute.result),
+                StreamResult::Ok {
+                    response: StreamResponse::Batch(batch),
+                } => batch
+                    .result
+                    .step_results
+                    .iter()
+                    .flatten()
+                    .for_each(&mut count),
+                _ => {}
             }
         }
         USAGE.with(|usage| {
@@ -919,6 +930,7 @@ fn matches_response(request: &StreamRequest, response: &StreamResponse) -> bool 
     matches!(
         (request, response),
         (StreamRequest::Execute(_), StreamResponse::Execute(_))
+            | (StreamRequest::Batch(_), StreamResponse::Batch(_))
             | (StreamRequest::Describe(_), StreamResponse::Describe(_))
             | (StreamRequest::Sequence(_), StreamResponse::Sequence(_))
             | (StreamRequest::StoreSql(_), StreamResponse::StoreSql(_))

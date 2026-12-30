@@ -1,4 +1,6 @@
 mod followups;
+#[cfg(feature = "integration-tests")]
+mod write_targets;
 use super::*;
 use meibo_core::types::{CompanyId, CompanyInput, ContactInput, Filters, Status};
 

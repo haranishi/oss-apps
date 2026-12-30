@@ -316,9 +316,47 @@ fn main_remote_requests_report_their_database_round_trips() {
         }
     }
 
+    measure_repeat_and_company_saves(&mut counter, &web, auth, &detail, &list.body["rows"][0]);
     if std::env::var("MEIBO_ROUND_TRIP_LIMITS").as_deref() != Ok("off") {
         limits(&counter.rows);
     }
+}
+
+fn measure_repeat_and_company_saves(
+    counter: &mut Counter<'_>,
+    web: &Web,
+    auth: Option<&(String, String)>,
+    company: &str,
+    row: &Value,
+) {
+    let activity = format!("{company}/activities");
+    let repeat = counter.measure("activity (warm)", || {
+        web.request("POST", &activity, auth, &json!({"note":"合成の再訪"}))
+    });
+    assert_eq!((repeat.status, repeat.body), (200, json!({"ok":true})));
+
+    // Both edits change the name index, preserve the phone and skip the
+    // corporate-number duplicate lookup. Only the Describe cache differs.
+    for (label, name) in [
+        ("company edit", "合成更新一回目"),
+        ("company edit (warm)", "合成更新二回目"),
+    ] {
+        let edit = json!({"name":name,"prefecture":row["prefecture"],"corporate_number":null});
+        let reply = counter.measure(label, || web.request("POST", company, auth, &edit));
+        assert_eq!((reply.status, reply.body), (200, json!({"id":row["id"]})));
+    }
+    let contact = web.request(
+        "POST",
+        &format!("{company}/contacts"),
+        auth,
+        &json!({"name":"合成担当"}),
+    );
+    assert_eq!(contact.status, 201);
+    let body = json!({"note":"合成の連絡","contact_id":contact.body["id"].as_i64().unwrap()});
+    let reply = counter.measure("activity with contact", || {
+        web.request("POST", &activity, auth, &body)
+    });
+    assert_eq!((reply.status, reply.body), (200, json!({"ok":true})));
 }
 
 /// Upper bounds after remote-performance stages 1 and 2 (design target: the
@@ -334,7 +372,11 @@ fn limits(rows: &[(String, usize, usize)]) {
         ("GET /api/companies/{id}", 14),
         ("GET /api/work-items", 12),
         ("GET /api/opportunities", 14),
-        ("POST /api/companies/{id}/activities", 30),
+        ("POST /api/companies/{id}/activities", 19),
+        ("activity (warm)", 15),
+        ("company edit", 22),
+        ("company edit (warm)", 17),
+        ("activity with contact", 17),
         ("GET /login", 0),
         ("GET /health", 6),
     ] {
