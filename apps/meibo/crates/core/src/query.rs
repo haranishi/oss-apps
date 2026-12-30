@@ -5,9 +5,9 @@ use crate::{
     schema::Db,
     shapes::{self, Shape},
     types::{
-        Activity, ActivityId, ActivityKind, Company, CompanyId, Contact, ContactId, Counted,
-        Cursor, DataOrigin, Detail, EngineError, Field, Fields, Filters, Industry, ListQuery,
-        NextAction, Page, Region, SearchPage, Sort, Status, UserId,
+        Activity, ActivityId, ActivityKind, Company, CompanyId, CompanyInput, Contact, ContactId,
+        Counted, Cursor, DataOrigin, Detail, EngineError, Field, Fields, Filters, Industry,
+        ListQuery, NextAction, Page, Region, SearchPage, Sort, Status, UserId,
     },
 };
 
@@ -742,11 +742,8 @@ pub(crate) fn company_row(
             Ok(None)
         }
     };
-    let status = Status::from_code(row.get("status")?).ok_or(crate::sql::Error::InvalidQuery)?;
-    let industry = row
-        .get::<_, Option<u8>>("industry_code")?
-        .map(|c| Industry::from_code(c).ok_or(crate::sql::Error::InvalidQuery))
-        .transpose()?;
+    let status = row_status(row)?;
+    let industry = row_industry(row)?;
     Ok(Company {
         id: CompanyId(row.get("id")?),
         origin,
@@ -766,6 +763,112 @@ pub(crate) fn company_row(
         erased_at: row.get("erased_at")?,
         last_activity_at: row.get("last_activity_at")?,
         next_action_at: row.get("next_action_at")?,
+    })
+}
+
+fn row_industry(row: &Row<'_>) -> crate::sql::Result<Option<Industry>> {
+    row.get::<_, Option<u8>>("industry_code")?
+        .map(|code| Industry::from_code(code).ok_or(crate::sql::Error::InvalidQuery))
+        .transpose()
+}
+
+fn row_status(row: &Row<'_>) -> crate::sql::Result<Status> {
+    Status::from_code(row.get("status")?).ok_or(crate::sql::Error::InvalidQuery)
+}
+
+pub(crate) fn company_has_contact(
+    db: &Db,
+    id: CompanyId,
+    contact: Option<ContactId>,
+) -> Result<bool, EngineError> {
+    if !db.has_local_storage() {
+        return db
+            .conn()
+            .query_row(
+                "SELECT CASE WHEN ?2 IS NULL THEN 1 ELSE EXISTS(
+                    SELECT 1 FROM contacts WHERE id=?2 AND company_id=?1 AND erased_at IS NULL
+                 ) END FROM companies WHERE id=?1 AND erased_at IS NULL",
+                (id.0, contact.map(|c| c.0)),
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or(EngineError::NotFound);
+    }
+    let detail = company_detail(db, id, &vec![])?;
+    if detail.company.erased_at.is_some() {
+        return Err(EngineError::NotFound);
+    }
+    Ok(contact.is_none_or(|id| {
+        detail
+            .contacts
+            .iter()
+            .any(|c| c.id == id && c.erased_at.is_none())
+    }))
+}
+
+pub(crate) fn company_edit_input(
+    db: &Db,
+    id: CompanyId,
+    name: String,
+    prefecture: u8,
+    supplied: &[Field],
+) -> Result<CompanyInput, EngineError> {
+    if !db.has_local_storage() {
+        let sql = "SELECT industry_code, owner_id, status, is_sole_proprietor, source_id, source_as_of,
+                          CASE WHEN ?2 THEN corporate_number END AS corporate_number,
+                          CASE WHEN ?3 THEN municipality_code END AS municipality_code,
+                          CASE WHEN ?4 THEN phone END AS phone, CASE WHEN ?5 THEN website END AS website
+                   FROM companies WHERE id=?1 AND erased_at IS NULL";
+        let args = (
+            id.0,
+            !supplied.contains(&Field::CorporateNumber),
+            !supplied.contains(&Field::Municipality),
+            !supplied.contains(&Field::Phone),
+            !supplied.contains(&Field::Website),
+        );
+        return db
+            .conn()
+            .query_row(sql, args, |row| {
+                Ok(CompanyInput {
+                    name,
+                    prefecture,
+                    origin: db.origin(),
+                    industry: row_industry(row)?,
+                    owner: row.get::<_, Option<i64>>("owner_id")?.map(UserId),
+                    status: row_status(row)?,
+                    is_sole_proprietor: row.get("is_sole_proprietor")?,
+                    source_id: row.get("source_id")?,
+                    source_as_of: row.get("source_as_of")?,
+                    corporate_number: row.get("corporate_number")?,
+                    municipality: row.get("municipality_code")?,
+                    phone: row.get("phone")?,
+                    website: row.get("website")?,
+                })
+            })
+            .optional()
+            .map_err(storage)?
+            .ok_or(EngineError::NotFound);
+    }
+    let previous =
+        company_detail(db, id, &vec![Field::Name, Field::Phone, Field::Website])?.company;
+    if previous.erased_at.is_some() {
+        return Err(EngineError::NotFound);
+    }
+    Ok(CompanyInput {
+        name,
+        prefecture,
+        origin: previous.origin,
+        industry: previous.industry,
+        owner: previous.owner,
+        status: previous.status,
+        is_sole_proprietor: previous.is_sole_proprietor,
+        source_id: previous.source_id,
+        source_as_of: previous.source_as_of,
+        corporate_number: previous.corporate_number,
+        municipality: previous.municipality,
+        phone: previous.phone,
+        website: previous.website,
     })
 }
 

@@ -3,8 +3,8 @@
 mod support;
 
 use meibo_db::{
-    Connection, Error, ErrorCode, ReadFence, RemoteErrorKind, RemoteOptions, TransactionBehavior,
-    remote_error_kind,
+    Connection, Error, ErrorCode, ReadFence, RemoteErrorKind, RemoteOptions, RemoteUsage,
+    TransactionBehavior, remote_error_kind,
 };
 use std::time::Duration;
 use support::{
@@ -265,17 +265,31 @@ transaction_test!(
     deferred_constraint_commit_failure_rolls_back_and_reuses_connection,
     {
         let server = database();
-        let mut connection = connect(&server.endpoint());
+        let proxy = FaultProxy::start(server.address()).unwrap();
+        let mut connection = connect(&proxy.endpoint());
         connection.execute_batch("CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE child(parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)").unwrap();
+        let before_begin = proxy.requests();
+        let _ = RemoteUsage::take();
         let transaction = connection.transaction().unwrap();
+        assert_eq!(proxy.requests() - before_begin, 1, "FK setup and BEGIN");
+        assert_eq!(RemoteUsage::take().round_trips, 1);
         transaction
             .execute("INSERT INTO child VALUES(7)", [])
             .unwrap();
+        let before_commit = proxy.requests();
+        let _ = RemoteUsage::take();
         let error = transaction.commit().unwrap_err();
         assert_eq!(
             error.sqlite_error_code(),
             Some(ErrorCode::ConstraintViolation)
         );
+        assert_eq!(
+            proxy.requests() - before_commit,
+            1,
+            "COMMIT, ROLLBACK and Close"
+        );
+        assert_eq!(RemoteUsage::take().round_trips, 1);
+        assert_eq!((proxy.commits(), proxy.rollbacks()), (1, 0));
         assert_eq!(
             connection
                 .query_row("SELECT count(*) FROM child", [], |row| row.get::<_, i64>(0))
@@ -387,6 +401,7 @@ transaction_test!(
         assert!(connection.is_poisoned());
         assert!(!connection.is_autocommit());
         assert_eq!(proxy.triggered(), 1);
+        assert_eq!(proxy.requests_after_fault(), 0);
         assert_eq!(proxy.commits(), 1);
         assert_eq!(proxy.rollbacks(), 0);
         let sent = proxy.requests();
@@ -411,6 +426,50 @@ transaction_test!(
         assert_eq!(observed_count(&server), 1);
     }
 );
+
+transaction_test!(lost_begin_is_unknown, {
+    let server = database();
+    let proxy = FaultProxy::start(server.address()).unwrap();
+    let mut connection = connect(&proxy.endpoint());
+    proxy.arm(Fault::LoseMatchingWriteResponse("BEGIN IMMEDIATE"));
+    let error = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .unwrap_err();
+    assert_eq!(
+        remote_error_kind(&error),
+        Some(RemoteErrorKind::OutcomeUnknown)
+    );
+    assert!(connection.is_poisoned());
+    assert!(connection.unchecked_transaction().is_err());
+    drop(connection);
+    assert_eq!(proxy.triggered(), 1);
+    assert_eq!(proxy.requests(), 1, "setup with BEGIN was sent only once");
+});
+
+transaction_test!(commit_without_an_open_transaction_is_unknown, {
+    let server = database();
+    let proxy = FaultProxy::start(server.address()).unwrap();
+    let connection = connect(&proxy.endpoint());
+    let transaction = connection.unchecked_transaction().unwrap();
+    transaction
+        .execute("INSERT INTO synthetic VALUES(1,22)", [])
+        .unwrap();
+    // This conflict ends the whole transaction inside the database, so neither
+    // COMMIT nor ROLLBACK can tell what became of it.
+    transaction
+        .execute("INSERT OR ROLLBACK INTO synthetic VALUES(1,23)", [])
+        .unwrap_err();
+    let before_commit = proxy.requests();
+    assert_eq!(
+        remote_error_kind(&transaction.commit().unwrap_err()),
+        Some(RemoteErrorKind::OutcomeUnknown)
+    );
+    assert_eq!(proxy.requests() - before_commit, 1);
+    assert!(connection.is_poisoned());
+    assert!(connection.execute_batch("SELECT 1").is_err());
+    assert_eq!(proxy.requests() - before_commit, 1, "nothing is sent again");
+    assert_eq!(observed_count(&server), 0);
+});
 
 transaction_test!(drop_rollback_failure_is_observable_and_never_retried, {
     let server = database();

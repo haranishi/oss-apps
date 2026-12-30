@@ -9,9 +9,9 @@ use crate::{
     synth::{Synth, SynthConfig},
     types::{
         ActivityId, ActivityInput, BulkChange, Company, CompanyId, CompanyInput, ContactId,
-        ContactInput, Counted, Cursor, DataOrigin, Detail, DuplicatePolicy, EngineError, Fields,
-        Filters, ImportBatchError, ImportBatchReport, ListId, ListQuery, Page, SearchOptions,
-        SearchPage, Status, VerifyReport,
+        ContactInput, Counted, Cursor, DataOrigin, Detail, DuplicatePolicy, EngineError, Field,
+        Fields, Filters, ImportBatchError, ImportBatchReport, ListId, ListQuery, Page,
+        SearchOptions, SearchPage, Status, VerifyReport,
     },
     write,
 };
@@ -160,6 +160,62 @@ impl Engine {
     /// `NotFound`、`OriginMismatch`、`EmptyName`、`InvalidCorporateNumber`、`InvalidInput`、`StatusViaActivity`、`DuplicateCorporateNumber`、`Corrupt`、`Storage`。
     pub fn update_company(&mut self, id: CompanyId, c: &CompanyInput) -> Result<(), EngineError> {
         write::update_company(&mut self.db, id, c)
+    }
+    /// 取引先の名称・都道府県と、指定した法人番号・市区町村・電話・ウェブサイトを更新する。
+    /// 指定した項目の空値は消去する。省略した項目、営業情報、出典は引き継ぐ。
+    /// # Errors
+    /// 企業が不在・消去済みなら `NotFound`。ほかは [`Self::update_company`] と同じ。
+    pub fn edit_company(
+        &mut self,
+        id: CompanyId,
+        input: CompanyInput,
+        supplied: &[Field],
+    ) -> Result<(), EngineError> {
+        self.db.check_origin(input.origin)?;
+        let mut edit =
+            query::company_edit_input(&self.db, id, input.name, input.prefecture, supplied)?;
+        if supplied.contains(&Field::CorporateNumber) {
+            edit.corporate_number = input.corporate_number;
+        }
+        if supplied.contains(&Field::Municipality) {
+            edit.municipality = input.municipality;
+        }
+        if supplied.contains(&Field::Phone) {
+            edit.phone = input.phone;
+        }
+        if supplied.contains(&Field::Website) {
+            edit.website = input.website;
+        }
+        self.update_company(id, &edit)
+    }
+    /// 担当者の追加・編集・消去、または活動取消の対象を確認する。
+    /// # Errors
+    /// 会社が不在・消去済み、または指定した担当者が有効な所属先と一致しなければ `NotFound`。
+    pub fn check_contact_target(
+        &self,
+        company: CompanyId,
+        contact: Option<ContactId>,
+    ) -> Result<(), EngineError> {
+        if query::company_has_contact(&self.db, company, contact)? {
+            Ok(())
+        } else {
+            Err(EngineError::NotFound)
+        }
+    }
+    /// 活動を記録できる会社と担当者かを確認する。
+    /// # Errors
+    /// 会社が不在・消去済みなら `NotFound`、指定した担当者が別の会社・不在・消去済みなら `ForeignContact`。
+    pub fn check_activity_target(&self, input: &ActivityInput) -> Result<(), EngineError> {
+        // The local HTTP path checks the company first, then takes a second
+        // detail snapshot when a contact was supplied (requirement 1.1).
+        if self.db.has_local_storage() && input.contact.is_some() {
+            self.check_contact_target(input.company, None)?;
+        }
+        if query::company_has_contact(&self.db, input.company, input.contact)? {
+            Ok(())
+        } else {
+            Err(EngineError::ForeignContact)
+        }
     }
     /// 未消去の企業に担当者を追加する。
     /// # Errors

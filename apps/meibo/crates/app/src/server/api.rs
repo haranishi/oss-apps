@@ -179,36 +179,20 @@ fn parse_company(body: &[u8], origin: DataOrigin) -> Option<CompanyInput> {
 }
 
 pub(super) fn update_company(engine: &mut Engine, id: CompanyId, body: &[u8]) -> Reply {
-    let Some(mut update) = parse_company(body, engine.origin()) else {
+    let Some(update) = parse_company(body, engine.origin()) else {
         return Reply::error(400, "取引先の入力内容を確認してください。");
     };
     let object: Value = serde_json::from_slice(body).expect("validated JSON");
-    let previous = match engine.company_detail(id, &vec![Field::Name, Field::Phone, Field::Website])
-    {
-        Ok(detail) if detail.company.erased_at.is_none() => detail.company,
-        Ok(_) => return missing(),
-        Err(error) => return engine_error(&error),
-    };
-    update.origin = previous.origin;
-    update.industry = previous.industry;
-    update.owner = previous.owner;
-    update.status = previous.status;
-    update.is_sole_proprietor = previous.is_sole_proprietor;
-    update.source_id = previous.source_id;
-    update.source_as_of = previous.source_as_of;
-    if object.get("corporate_number").is_none() {
-        update.corporate_number = previous.corporate_number;
-    }
-    if object.get("municipality").is_none() {
-        update.municipality = previous.municipality;
-    }
-    if object.get("phone").is_none() {
-        update.phone = previous.phone;
-    }
-    if object.get("website").is_none() {
-        update.website = previous.website;
-    }
-    match engine.update_company(id, &update) {
+    let supplied: Vec<Field> = [
+        ("corporate_number", Field::CorporateNumber),
+        ("municipality", Field::Municipality),
+        ("phone", Field::Phone),
+        ("website", Field::Website),
+    ]
+    .into_iter()
+    .filter_map(|(key, field)| object.get(key).map(|_| field))
+    .collect();
+    match engine.edit_company(id, update, &supplied) {
         Ok(()) => Reply::json(200, &json!({"id":id.0})),
         Err(error) => engine_error(&error),
     }
@@ -280,17 +264,6 @@ fn detail_json(detail: &meibo_core::types::Detail, fields: &[Field]) -> Result<V
     )
 }
 
-fn active_company(
-    engine: &Engine,
-    id: CompanyId,
-) -> Result<meibo_core::types::Detail, EngineError> {
-    let detail = engine.company_detail(id, &vec![])?;
-    if detail.company.erased_at.is_some() {
-        return Err(EngineError::NotFound);
-    }
-    Ok(detail)
-}
-
 pub(super) fn contact(
     engine: &mut Engine,
     company: CompanyId,
@@ -329,18 +302,10 @@ pub(super) fn contact(
     let Some(parsed) = parsed else {
         return Reply::error(400, "担当者の氏名と連絡先を確認してください。");
     };
-    let detail = match active_company(engine, company) {
-        Ok(detail) => detail,
-        Err(error) => return engine_error(&error),
-    };
+    if let Err(error) = engine.check_contact_target(company, id) {
+        return engine_error(&error);
+    }
     if let Some(id) = id {
-        if !detail
-            .contacts
-            .iter()
-            .any(|contact| contact.id == id && contact.erased_at.is_none())
-        {
-            return missing();
-        }
         match engine.update_contact(id, &parsed) {
             Ok(()) => Reply::json(200, &json!({"id":id.0})),
             Err(error) => engine_error(&error),
@@ -369,16 +334,8 @@ pub(super) fn erase_contact(
     if object.len() != 1 || !object.get("wipe_notes").is_some_and(Value::is_boolean) {
         return Reply::error(400, "消去の指定を確認してください。");
     }
-    let detail = match active_company(engine, company) {
-        Ok(detail) => detail,
-        Err(error) => return engine_error(&error),
-    };
-    if !detail
-        .contacts
-        .iter()
-        .any(|contact| contact.id == id && contact.erased_at.is_none())
-    {
-        return missing();
+    if let Err(error) = engine.check_contact_target(company, Some(id)) {
+        return engine_error(&error);
     }
     match engine.erase_contact(id, object["wipe_notes"].as_bool().expect("checked bool")) {
         Ok(()) => Reply::json(200, &json!({"ok":true})),
@@ -399,7 +356,7 @@ pub(super) fn cancel_activity(
     if !value.as_object().is_some_and(serde_json::Map::is_empty) {
         return Reply::error(400, "取消の指定を確認してください。");
     }
-    if let Err(error) = active_company(engine, company) {
+    if let Err(error) = engine.check_contact_target(company, None) {
         return engine_error(&error);
     }
     let Some(at) = current_time() else {
@@ -441,22 +398,12 @@ pub(super) fn activity(
     let Some(input) = parse_activity(id, &data) else {
         return Reply::error(400, "保存するメモ・状態・次回対応日を確認してください。");
     };
-    // coreの詳細取得は消去行を返すため、書込み前も公開HTTP境界で拒否する。
-    match engine.company_detail(id, &vec![]) {
-        Ok(detail) if detail.company.erased_at.is_some() => return missing(),
-        Err(error) => return engine_error(&error),
-        _ => {}
-    }
-    if let Some(contact) = input.contact {
-        match active_company(engine, id) {
-            Ok(detail)
-                if detail
-                    .contacts
-                    .iter()
-                    .any(|value| value.id == contact && value.erased_at.is_none()) => {}
-            Ok(_) => return Reply::error(400, "この取引先の未消去の担当者を選択してください。"),
-            Err(error) => return engine_error(&error),
+    match engine.check_activity_target(&input) {
+        Ok(()) => {}
+        Err(EngineError::ForeignContact) => {
+            return Reply::error(400, "この取引先の未消去の担当者を選択してください。");
         }
+        Err(error) => return engine_error(&error),
     }
     if let Some(key) = callback {
         let fingerprint = format!(
